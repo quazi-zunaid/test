@@ -69,7 +69,7 @@ def scoped(ctx, table):
         stmt = stmt.where(
             provider_run if settings.app_mode == "live" else ~provider_run
         )
-    return stmt if replay(ctx) else stmt.where(False)
+    return stmt if replay(ctx) or ctx.adapter_type == "kibo" else stmt.where(False)
 
 
 def resolve_run(ctx, db, run_id):
@@ -86,9 +86,12 @@ def resolve_run(ctx, db, run_id):
 
 
 def check_idle(ctx, db, *, sync=False):
-    require_replay(ctx)
+    if ctx.adapter_type != "kibo":
+        require_replay(ctx)
     client = db.get(m.Client, ctx.id, with_for_update=True, populate_existing=True)
     row = db.get(m.Integration, ctx.id)
+    if ctx.adapter_type == "kibo" and (not row or not row.config_revision):
+        fail(503, "KIBO_NOT_CONFIGURED", "Kibo is unconfigured")
     if (
         client.status != "active"
         or not row

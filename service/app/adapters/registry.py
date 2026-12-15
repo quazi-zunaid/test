@@ -2,6 +2,7 @@
 
 import base64
 import os
+from datetime import date
 from typing import Literal
 
 from cryptography.exceptions import InvalidTag
@@ -16,12 +17,12 @@ from .base import NotConfigured
 class FieldSpec(Model):
     key: str
     label: str
-    type: Literal["integer", "password", "url"] = "integer"
+    type: Literal["integer", "password", "url", "date", "string", "boolean"] = "integer"
     secret: bool = False
     required: bool = True
     min: int | None = None
     max: int | None = None
-    default: int | None = None
+    default: int | str | None = None
 
 
 class Descriptor(Model):
@@ -31,6 +32,8 @@ class Descriptor(Model):
     available: bool
     reason: str | None = None
     schema_version: int = 1
+    supports_incremental: bool = False
+    supports_incoming: bool = True
     capabilities: list[str]
     fields: list[FieldSpec]
 
@@ -44,18 +47,27 @@ catalog = {
         adapter_type="synthetic",
         display_name="Synthetic Demo Commerce",
         available=True,
-        description="One fixed fixture scenario. Generation preferences are stored for a future dataset generator.",
+        description="Seeded multi-location catalog, seasonal orders and incoming stock.",
+        supports_incremental=True,
         capabilities=["products", "orders", "inventory"],
         fields=[
             FieldSpec(
-                key="historyYears", label="History in years", min=1, max=3, default=2
+                key="referenceDate",
+                label="Analysis date",
+                type="date",
+                required=False,
+                default=settings.demo_as_of.isoformat(),
             ),
             FieldSpec(
-                key="productCount", label="Product count", min=1, max=1000, default=1
+                key="historyYears", label="History in years", min=1, max=3, default=3
+            ),
+            FieldSpec(
+                key="productCount", label="Product count", min=1, max=1000, default=100
             ),
             FieldSpec(
                 key="seed",
                 label="Random seed",
+                default=42,
                 required=False,
                 min=-2147483648,
                 max=2147483647,
@@ -65,11 +77,40 @@ catalog = {
     "kibo": Descriptor(
         adapter_type="kibo",
         display_name="Kibo Commerce",
-        available=False,
-        description="Commerce integration pending verification.",
-        reason="Verified adapter unavailable",
-        capabilities=[],
-        fields=[],
+        available=True,
+        description="Read catalog, submitted orders and location inventory. Requires a Kibo application and site.",
+        capabilities=["authentication", "products", "orders", "inventory"],
+        fields=[
+            FieldSpec(key="tenantId", label="Tenant ID", min=1, max=2147483647),
+            FieldSpec(key="siteId", label="Site ID", min=1, max=2147483647),
+            FieldSpec(key="clientId", label="Application client ID", type="string"),
+            FieldSpec(
+                key="sharedSecret",
+                label="Application shared secret",
+                type="password",
+                secret=True,
+            ),
+            FieldSpec(
+                key="catalogId",
+                label="Catalog ID",
+                required=False,
+                min=1,
+                max=2147483647,
+            ),
+            FieldSpec(
+                key="masterCatalogId",
+                label="Master catalog ID",
+                required=False,
+                min=1,
+                max=2147483647,
+            ),
+            FieldSpec(
+                key="readReturns",
+                label="Read returns with orders",
+                required=False,
+                type="boolean",
+            ),
+        ],
     ),
 }
 
@@ -156,7 +197,28 @@ def configure(tenant, spec, public, changes, previous):
         if f.key not in public and not f.required:
             continue
         value = public.get(f.key)
-        # No external endpoint has an approved host or transport. Deny every URL,
+        if f.type == "date":
+            if (
+                not isinstance(value, str)
+                or len(value) != 10
+                or not 2000 <= date.fromisoformat(value).year <= 2099
+            ):
+                raise ValueError
+            continue
+        if f.type == "string":
+            if (
+                not isinstance(value, str)
+                or not value.strip()
+                or len(value) > 256
+                or any(c in value for c in "/\\\r\n")
+            ):
+                raise ValueError
+            continue
+        if f.type == "boolean":
+            if type(value) is not bool:
+                raise ValueError
+            continue
+        # Tenant URLs are never accepted. Deny every URL,
         # including redirects and DNS names, before any resolution or network I/O.
         if (
             f.type != "integer"

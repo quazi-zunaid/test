@@ -37,6 +37,7 @@ class ReadTools:
         self.rows = {r.sku: r for r in rows}
         self.events = events
         self.report = run.analysis or {}
+        self.source_mode = getattr(run, "source_mode", "fixture")
         self.run_id = run.id
 
     @classmethod

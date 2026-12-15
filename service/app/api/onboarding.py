@@ -98,6 +98,19 @@ def save(ctx: MemberContext, db: DB, user: Actor, body: Save) -> Integration:
     if body.expected_revision != row.config_revision:
         fail(409, "STALE")
     switching = row.adapter_type != body.adapter_type
+    if (
+        not switching
+        and row.adapter_type == "kibo"
+        and db.scalar(
+            select(m.SyncJob.id)
+            .filter_by(client_id=ctx.id, status="completed")
+            .limit(1)
+        )
+    ) and any(
+        body.config.get(k) != row.config.get(k)
+        for k in ("tenantId", "siteId", "catalogId", "masterCatalogId")
+    ):
+        fail(409, "POPULATED", "Use a new workspace for a different commerce source")
     if switching and any(
         db.scalar(select(table.client_id).filter_by(client_id=ctx.id).limit(1))
         for table in (m.Product, m.Order, m.Inventory, m.Run, m.SyncJob)
@@ -118,7 +131,12 @@ def save(ctx: MemberContext, db: DB, user: Actor, body: Save) -> Integration:
         fail(422, "INPUT", "Invalid configuration")
     except NotConfigured:
         fail(503, "ENCRYPTION", "Credential storage unavailable")
+    if row.config_revision == 0 and any(
+        f.required and f.secret and f.key not in encrypted for f in spec.fields
+    ):
+        fail(422, "INPUT", "Missing required credential")
     row.encrypted_secrets = encrypted
+    row.checkpoint = None
     row.config = body.config
     c.adapter_type = row.adapter_type = body.adapter_type
     c.status = "draft"
@@ -164,17 +182,47 @@ def revision(db, ctx, body):
 
 async def probe(ctx, row):
     adapter = get_adapter(ctx, row)
-    if row.adapter_type != "synthetic":
-        raise NotConfigured()
-    checks = [Check(name="authentication", status="not_applicable")]
+    adapter.probing = True
+    if "authentication" in descriptor(row.adapter_type).capabilities:
+        try:
+            async with asyncio.timeout(12):
+                await adapter.check_connection()
+        except (
+            NotConfigured,
+            RuntimeError,
+            ValueError,
+            KeyError,
+            TypeError,
+            AttributeError,
+            OSError,
+        ):
+            return [
+                Check(
+                    name=name,
+                    status="failed",
+                    message="Authentication or site verification failed"
+                    if name == "authentication"
+                    else "Blocked by authentication",
+                )
+                for name in descriptor(row.adapter_type).capabilities
+            ]
+    checks = [
+        Check(
+            name="authentication",
+            status="passed"
+            if "authentication" in descriptor(row.adapter_type).capabilities
+            else "not_applicable",
+        )
+    ]
     end = datetime.now(UTC)
+    start, end = adapter.window(end - timedelta(days=1096), end)
     for name, stream in (
         ("products", adapter.get_products()),
-        ("orders", adapter.get_orders(end - timedelta(days=1096), end)),
+        ("orders", adapter.get_orders(start, end)),
         ("inventory", adapter.get_inventory()),
     ):
         try:
-            async with asyncio.timeout(3):
+            async with asyncio.timeout(10):
                 item = await anext(stream, None)
                 if item and item.client_id != ctx.id:
                     raise ValueError
@@ -188,7 +236,16 @@ async def probe(ctx, row):
                     else "Accessible but empty. Check data coverage.",
                 )
             )
-        except (NotConfigured, RuntimeError, ValueError, OSError, TimeoutError):
+        except (
+            NotConfigured,
+            RuntimeError,
+            ValueError,
+            KeyError,
+            TypeError,
+            AttributeError,
+            OSError,
+            TimeoutError,
+        ):
             checks.append(
                 Check(name=name, status="failed", message="Read probe failed")
             )
@@ -198,14 +255,21 @@ async def probe(ctx, row):
 
 
 @router.post("/clients/{id}/integration/validate")
-async def validate(
-    ctx: MemberContext, db: DB, user: Actor, body: Revision
-) -> Validation:
+def validate(ctx: MemberContext, db: DB, user: Actor, body: Revision) -> Validation:
     limit(("validation", ctx.id))
     c, row = revision(db, ctx, body)
     try:
-        checks = await probe(ctx, row)
-    except (NotConfigured, RuntimeError, ValueError, OSError, TimeoutError):
+        checks = asyncio.run(probe(ctx, row))
+    except (
+        NotConfigured,
+        RuntimeError,
+        ValueError,
+        KeyError,
+        TypeError,
+        AttributeError,
+        OSError,
+        TimeoutError,
+    ):
         checks = [
             Check(
                 name="connection",
@@ -298,7 +362,7 @@ def preferences(ctx: MemberContext, db: DB) -> Business:
         **values,
         limitations=[
             "Only the primary region is used. Scheduling is manual.",
-            "History length, generator options, lead time, safety policy and event filters do not change mock analytics.",
+            "Synthetic data uses the adapter history length. Lead time, safety policy and event filters do not change mock analytics.",
         ],
     )
 

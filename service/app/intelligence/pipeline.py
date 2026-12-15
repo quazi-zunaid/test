@@ -58,12 +58,13 @@ class Pipeline:
             select(m.Product)
             .filter_by(client_id=self.ctx.id, active=True)
             .order_by(m.Product.sku)
-            .limit(51)
+            .limit(1001 if settings.app_mode == "fixture" else 51)
         )
         products = list(self.db.scalars(stmt))
-        if len(products) > 50:
-            self.report.warnings.append("Catalog limited to 50 products")
-        self.products = {p.sku: s.Product.model_validate(p) for p in products[:50]}
+        cap = 1000 if settings.app_mode == "fixture" else 50
+        if len(products) > cap:
+            self.report.warnings.append(f"Catalog limited to {cap} products")
+        self.products = {p.sku: s.Product.model_validate(p) for p in products[:cap]}
         self.categories = sorted({p.category for p in self.products.values()})
         return len(self.products), {
             "categories": self.categories[:10],

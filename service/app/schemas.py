@@ -302,6 +302,7 @@ class Integration(Coverage):
 
 
 class SyncRequest(Model):
+    incremental: StrictBool = False
     start: Timestamp
     end: Timestamp
 
@@ -312,7 +313,19 @@ class SyncQueued(Model):
     status: JobStatus
 
 
+class SyncMetrics(Model):
+    progress: Progress = 0
+    stage: str = "queued"
+    fetched: Qty = 0
+    inserted: Qty = 0
+    updated: Qty = 0
+    skipped: Qty = 0
+    incremental: bool = False
+    config_revision: Qty
+
+
 class SyncJob(Coverage):
+    metrics: SyncMetrics | None = None
     job_id: Id
     client_id: Id
     status: JobStatus

@@ -37,7 +37,11 @@ def db(connection, monkeypatch):
     with Session(bind=connection, join_transaction_mode="create_savepoint") as db:
         from contextlib import nullcontext
 
+        from app import sync
         from app.intelligence import orchestrator
+
+        monkeypatch.setattr(sync, "Session", lambda: nullcontext(db))
+        monkeypatch.setattr(sync, "publish", lambda *_: None)
 
         monkeypatch.setattr(orchestrator, "Session", lambda: nullcontext(db))
         yield db

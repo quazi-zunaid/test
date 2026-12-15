@@ -19,11 +19,15 @@ def total(rows, field):
 def dashboard(ctx: Context, db: DB) -> s.Dashboard:
     run = resolve_run(ctx, db, None)
     if run and run.id == "run-1" and ctx.id == fixture("dashboard")["clientId"]:
-        return fixture("dashboard")
+        if db.get(m.Integration, ctx.id).config.get("_replay"):
+            return fixture("dashboard")
+        run = None
     kpis = None
     summary = (
         "No completed simulation." if replay(ctx) else "Integration not configured."
     )
+    if ctx.adapter_type == "kibo" and db.get(m.Integration, ctx.id).last_sync_at:
+        summary = "Synchronized catalog. No completed analysis."
     if run:
         rows = list(db.scalars(scoped(ctx, m.Recommendation).filter_by(run_id=run.id)))
         kpis = s.KPIs(
@@ -37,14 +41,25 @@ def dashboard(ctx: Context, db: DB) -> s.Dashboard:
         )
         summary = (
             "Synthetic simulation with mock analytics. "
-            + run.analysis["summary"]["summary"]
-        )
+            if replay(ctx)
+            else "Live inputs with mock analytics. "
+        ) + run.analysis["summary"]["summary"]
     return s.Dashboard(
         client_id=ctx.id,
         run_id=run.id if run else None,
         source_mode="fixture" if replay(ctx) else "live",
         as_of=run.as_of if run else None,
-        stale=bool(run and run.status == "partial"),
+        stale=bool(
+            run
+            and (
+                run.status == "partial"
+                or (
+                    (last_sync := db.get(m.Integration, ctx.id).last_sync_at)
+                    and run.ended_at
+                    and last_sync > run.ended_at
+                )
+            )
+        ),
         kpis=kpis,
         coverage=counts(ctx, db),
         summary=summary,

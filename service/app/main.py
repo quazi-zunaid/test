@@ -26,7 +26,7 @@ from app.api import (
 )
 from app.config import ROOT, settings
 from app.db import Session
-from app.models import Run
+from app.models import Run, SyncJob
 from app.schemas import Error, Model
 
 
@@ -40,6 +40,19 @@ async def lifespan(app):
     if not app.dependency_overrides:
         with Session.begin() as db:
             auth.bootstrap(db)
+            db.execute(
+                update(SyncJob)
+                .where(SyncJob.status.in_(["queued", "running"]))
+                .values(
+                    status="failed",
+                    ended_at=datetime.now(UTC),
+                    error={
+                        "code": "INTERRUPTED",
+                        "message": "Sync interrupted by restart",
+                        "retryable": True,
+                    },
+                )
+            )
             db.execute(
                 update(Run)
                 .where(Run.analysis.is_not(None), Run.status.in_(["queued", "running"]))

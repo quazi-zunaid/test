@@ -2,6 +2,14 @@
 
 The Next.js dashboard and FastAPI service run together with PostgreSQL. The dashboard uses its same-origin `/api` proxy for authentication, administration, onboarding, analysis and chat. See the [API walkthrough and complete route inventory](docs/stage-1a.md).
 
+## Stage 2 data adapters
+
+[Adapter guide, field mappings, synchronization and official Kibo sources](docs/data-adapters.md)
+
+For the demonstration, create a **new** synthetic client. Use region IN, Asia/Kolkata, INR, 100 products, three years, seed 42 and analysis date 2027-01-01. Start sync and wait for completion. The measured database result is 100 products, 14,134 orders, 22,959 lines, 200 location snapshots and 50 incoming shipments. The original Demo Commerce seed retains the small replay for regression checks. Forecasting and replenishment are still mocked.
+
+For Kibo, enter the tenant ID, site ID, application client ID and shared secret in the wizard. Optional catalog IDs and returns access are documented in the guide. Live validation and sync contact Kibo even when AI discovery is offline. Only mocked Kibo HTTP has been verified.
+
 ## Start locally
 
 Use Docker Compose v2 with Linux containers. Reserve loopback ports 8000 and 3000. Copy `.env.example` to `.env` once, preserving any existing configuration. Set the bootstrap and session variables below before starting. Use a private local file or deployment secret manager. Never commit its contents.
@@ -14,7 +22,7 @@ Use Docker Compose v2 with Linux containers. Reserve loopback ports 8000 and 300
 | `SESSION_TTL_SECONDS` | Absolute lifetime, default 28800 seconds. Range 60–2592000. |
 | `PORTAL_API_URL` | Server-only API origin. Compose defaults to `http://service:8000`. |
 | `APP_ORIGIN` | Exact browser origin, default `http://localhost:3000`. Use HTTPS outside localhost or loopback. Omit trailing slash. Set the same value in the Next.js proxy. |
-| `APP_MODE`, `SYNTHETIC_INTELLIGENCE_ENABLED` | Use `fixture` and `false` for offline execution. Provider opt-in is described below. |
+| `APP_MODE`, `SYNTHETIC_INTELLIGENCE_ENABLED` | Use `fixture` and `false` for offline AI with synthetic commerce. Provider opt-in is described below. |
 | `DATABASE_URL`, `POSTGRES_*` | PostgreSQL connection and initial database settings. Replace the local example password before deployment. |
 | `DEMO_REGION`, `KIBO_REGION`, `ANALYSIS_TIMEZONE`, `DEMO_AS_OF`, `FORECAST_HORIZON_DAYS` | Initial metadata, fixture date and fallback horizon. Tenant configuration lives in PostgreSQL. |
 
@@ -56,19 +64,19 @@ For local web development, start only the backend with `docker compose up -d --b
 
 ## Persistence and safeguards
 
-Migration [92d24c80af71](service/alembic/versions/92d24c80af71_saas.py) follows `0a4b77f5e112`. It adds `users`, `client_memberships`, `sessions`, `client_integrations`, `integration_validation_runs` and `audit_events`. Existing clients gain status, industry and creation time. Unknown creation dates remain null. Existing client settings JSON stores preferences. Integration state and revision counters persist onboarding progress. The seeded synthetic catalog retains its replay eligibility. The migration preserves business tables and analysis snapshots. Back up production databases and keys before upgrade. Downgrading removes SaaS state.
+Migration [2fae18cb501a](service/alembic/versions/2fae18cb501a_sync.py) adds sync metrics and configuration checkpoints. Its parent [92d24c80af71](service/alembic/versions/92d24c80af71_saas.py) follows `0a4b77f5e112`. It adds `users`, `client_memberships`, `sessions`, `client_integrations`, `integration_validation_runs` and `audit_events`. Existing clients gain status, industry and creation time. Unknown creation dates remain null. Existing client settings JSON stores preferences. Integration state and revision counters persist onboarding progress. The seeded synthetic catalog retains its replay eligibility. The migration preserves business tables and analysis snapshots. Back up production databases and keys before upgrade. Downgrading removes SaaS state.
 
 The service uses Argon2id, opaque HttpOnly SameSite=Lax cookies, session-bound CSRF signatures and exact Origin checks. HTTPS origins enable Secure cookies. Login and validation limits are process-local. Login also limits requests per immediate peer, which may be a shared proxy. Run one service process for the in-process job runner. Before scaling, add shared rate limiting, durable workers, session cleanup and managed key rotation. Deployment requires TLS and appropriate network controls. Never enable request-body or cookie logging.
 
-AES-256-GCM binds each encrypted value to a tenant, adapter and field. Only presence flags are returned. Omission retains a same-adapter secret, replacement encrypts with a fresh nonce and null clears it. The synthetic schema accepts no secrets. Tests use an isolated descriptor to exercise encrypted writes and tamper rejection. Kibo remains unavailable. All tenant-supplied service URLs are rejected before DNS or HTTP. A future network adapter needs verified endpoints, restricted egress, address pinning and redirect policy before enabling its descriptor.
+AES-256-GCM binds each encrypted value to a tenant, adapter and field. Only presence flags are returned. Omission retains a same-adapter secret, replacement encrypts with a fresh nonce and null clears it. The synthetic schema accepts no secrets. Tests use an isolated descriptor to exercise encrypted writes and tamper rejection. Kibo uses a fixed OAuth host, verified tenant routing, public IP checks and pinned HTTPS connections. Client-supplied service URLs are rejected.
 
-Full dataset generation and production forecasting remain separate workstreams. Sync imports a fixed scenario through the tenant adapter. The wizard stores generation preferences, lead time, safety policy, additional regions and category filters for future engines. GET settings identifies those limitations. The primary region, timezone, currency and default forecast horizon are applied where supported. Manual analysis is the only accepted frequency.
+The generator stores raw business data. Lead time preferences, safety policy, secondary regions and event filters remain reserved for future engines. Manual analysis is the only accepted frequency.
 
 ## Simulation and provider modes
 
-The API accepts `asOf` only in offline mode. Its default is `DEMO_AS_OF`. The search window includes the start date and excludes the end. A short horizon can produce no events. The original seed has a compact replay trace only. The report endpoint applies to newly executed runs. A concurrent request gets 409. An interrupted analysis is marked failed when this single service process restarts.
+The API accepts `asOf` only in offline mode. Synthetic runs default to the integration reference date or `DEMO_AS_OF`. The search window includes the start date and excludes the end. A short horizon can produce no events. The original seed has a compact replay trace only. The report endpoint applies to newly executed runs. A concurrent request gets 409. An interrupted analysis is marked failed when this single service process restarts.
 
-**Default offline run.** `APP_MODE=fixture` never contacts providers. The server runs the tools against the existing synthetic files and database records. The fixture maps Demo Festival to LED-001. The scenario has an event forecast of 1,800 units, available stock of 450 and a mock restock recommendation of 1,530. The report driver is `server`. There are no invented model calls. The local assistant routes questions about events, inventory, risks, forecasts and summaries to the same read-only tools used in provider mode.
+**Default offline run.** With synthetic commerce, `APP_MODE=fixture` never contacts providers. The server runs the tools against the existing synthetic files and database records. The fixture maps Demo Festival to LED-001. The original one-SKU replay has an event forecast of 1,800 units, available stock of 450 and a mock restock recommendation of 1,530. The report driver is `server`. There are no invented model calls. The local assistant routes questions about events, inventory, risks, forecasts and summaries to the same read-only tools used in provider mode.
 
 **Optional provider integration.** To test external discovery against the synthetic catalog set these fields in the untracked root .env and recreate the service with `docker compose up -d --force-recreate --wait service`.
 
@@ -80,15 +88,15 @@ OPENAI_MODEL=
 OPENAI_SEARCH_MODEL=
 ```
 
-Supply the key and model names server-side. The general model must support Responses function calling and structured output. The search model must support the web search tool. This opt-in sends region, category and product metadata, compact analytical facts, and chat questions to the configured providers as appropriate. Do not include personal information in chat. API usage may incur charges. Provider mode uses today's date in the client timezone. Omit `asOf`. Without the synthetic opt-in, live mode seeds metadata only. Kibo remains unconfigured.
+Supply the key and model names server-side. The general model must support Responses function calling and structured output. The search model must support the web search tool. This opt-in sends region, category and product metadata, compact analytical facts, and chat questions to the configured providers as appropriate. Do not include personal information in chat. API usage may incur charges. Provider mode uses today's date in the client timezone. Omit `asOf`. Without the synthetic opt-in, live mode seeds metadata only. Kibo requires an activated tenant configuration.
 
-The run and chat stay labeled `fixture` because all stock inputs and analytics are simulated. The report distinguishes `discoveryMode`, `mockAnalytics`, each step's driver, and each event's source mode. A `partial` run includes warnings and can still expose grounded results. A failed run does not replace the last usable dashboard. If switching modes, the API isolates the two sets of run IDs.
+Synthetic runs and chat retain the `fixture` label. Kibo inputs are labeled `live` and all reports retain `mockAnalytics`. The report distinguishes `discoveryMode`, `mockAnalytics`, each step's driver, and each event's source mode. A `partial` run includes warnings and can still expose grounded results. A failed run does not replace the last usable dashboard. If switching modes, the API isolates the two sets of run IDs.
 
 ### Evidence and model boundaries
 
 - The calendar client checks country, year, public-holiday type and subdivision. It obtains prior dates from previous years. Unsupported coverage, empty responses, throttling and timeouts surface as partial coverage. Search runs independently.
 - Web discovery uses up to three Responses requests for candidates, a second date check by name, and past occurrences. Only inline HTTPS citation annotations on the matching line count. An upcoming web event must match region, normalized name and inclusive dates across both searches and have citations from two distinct domain groups. This is corroboration of search results. It does not independently audit the publisher's page. Tentative events are excluded from mapping. Historical dates require their own citations. The API exposes source links in the report and event list. The dashboard shows links alongside sourced results.
-- Provider caches are in memory for 24 hours and scoped by client, region and window. On provider failure only previously verified entries can be served stale. The registry merges duplicate occurrences, and each run retains a snapshot of its own evidence. Discovery returns up to five events. Mapping uses up to 50 active SKUs and rejects invented IDs and duplicate matches. Relevance remains a hypothesis.
+- Provider caches are in memory for 24 hours and scoped by client, region and window. On provider failure only previously verified entries can be served stale. The registry merges duplicate occurrences, and each run retains a snapshot of its own evidence. Discovery returns up to five events. Provider mapping uses up to 50 active SKUs and rejects invented IDs and duplicate matches. Relevance remains a hypothesis.
 - The server enforces the stage order. OpenAI can prioritize an eligible event and select read-only chat tools. The run agent is bounded to eight requests and the assistant to four selection rounds. Model failures trigger local fallbacks where possible. Tool outputs return with matching call IDs. The run report stores summarized results and sources without provider keys, raw order lines or prompts.
 - Reporting uses a constrained model-selected title, action wording and ranking. The server renders all figures from persisted recommendations. Arbitrary model prose cannot change quantities, currency or revenue. Chat is single-turn. Hypothetical stock changes are explicitly unsupported by the mock.
 - Developer 3 can replace the engine factory in [pipeline.py](service/app/intelligence/pipeline.py). [MockAnalytics](service/app/intelligence/mock_analytics.py) implements the existing `analyze_history`, `forecast_demand` and `calculate_restock` signatures. Its consolidation method reuses a single fixed LED example across matched events. It does not measure uplift, extrapolate to new SKUs or calculate a real procurement deadline for live events. Replace consolidation and simulation labels when integrating actual analytics.
@@ -98,7 +106,7 @@ The run and chat stay labeled `fixture` because all stock inputs and analytics a
 - [OpenAPI](contracts/openapi.json) and [generated TypeScript](web/lib/types.ts) describe the HTTP API. Canonical JSON lives under [contracts/fixtures](contracts/fixtures). The files under [contracts/external](contracts/external) are illustrative provider examples only. No credentials or verified provider payloads are included.
 - [Pydantic schemas](service/app/schemas.py) use camelCase on the wire, aware UTC timestamps, ISO dates, decimal strings and explicit nullable values. Order filters include start and exclude end. SKU comparison is case-sensitive. Unknown stock and inbound quantities stay null. An empty shipment array means known empty.
 - [Database models](service/app/models.py) use composite tenant keys. The extra `run_events` association scopes event lists by run. `inbound_shipments` stores individual shipments and `inventory.inbound_known` distinguishes null from an empty list. Times are stored with timezone and money uses Numeric(18,2).
-- The server derives client context from the requested client and the database. The [adapter protocol](service/app/adapters/base.py) yields normalized records. The synthetic adapter reads canonical files. Kibo raises `NotConfigured` until the read contract is verified.
+- The server derives client context from the requested client and the database. The [adapter protocol](service/app/adapters/base.py) yields normalized records. The factory builds a fresh adapter for each tenant operation and configuration revision.
 
 Coordinate schema changes before editing shared files. Regenerate OpenAPI and types together, update matching fixtures, rebuild and rerun the tests. With Python 3.12 and Node 22 installed, run from the root after creating .env.
 
@@ -125,7 +133,7 @@ The OpenAPI export does not connect to the database. Run database commands insid
 
 | Owner | Planned branch | First handoff |
 | --- | --- | --- |
-| Developer 1 | `feat/data-adapters` | Verify authorized Kibo reads and SKU joins, build the larger synthetic dataset and sync, then coordinate run persistence and scheduling. |
+| Developer 1 | `feat/data-adapters` | Verify live Kibo reads and SKU joins against an authorized tenant. Coordinate final scheduling. |
 | Developer 2 | `feat/agent-intelligence` | Maintain event discovery, mapping, orchestration, reporting and chat. Verify model access with authorized credentials. |
 | Developer 3 | `feat/forecast-inventory` | Use dated order lines and inventory contracts for seasonal evidence, forecasting, restock calculations and tests. |
 | Developer 4 | `feat/dashboard` | Use the generated types and fixtures for the dashboard, polling, evidence views and client-switch regression checks. |

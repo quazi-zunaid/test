@@ -217,8 +217,8 @@ function Fields({
                     {...attrs}
                     defaultValue={String(value ?? "")}
                     type={
-                      f.type === "url"
-                        ? "url"
+                      f.type === "url" || f.type === "date"
+                        ? f.type
                         : ["integer", "number"].includes(f.type)
                           ? "number"
                           : "text"
@@ -645,8 +645,7 @@ export function Setup({
             ]}
           />
           <p className="fine">
-            Only the latest sync is available. Start a sync to view its job
-            details.
+            Start a sync to view its progress and job details.
           </p>
         </Panel>
       </div>

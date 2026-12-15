@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+const integrated = process.env.TEST_BACKEND === "1";
 async function shot(p: Page, name: string) {
   if (process.env.SCREENSHOTS !== "1") return;
   await p.evaluate(() => document.fonts.ready);
@@ -11,7 +12,9 @@ async function shot(p: Page, name: string) {
 }
 async function login(p: Page, admin = false, mail?: string, pass?: string) {
   await p.goto(admin ? "/admin/login" : "/login");
-  await expect(p.getByText(/Development fixtures/)).toBeVisible();
+  if (integrated)
+    await expect(p.getByText(/Development fixtures/)).toHaveCount(0);
+  else await expect(p.getByText(/Development fixtures/)).toBeVisible();
   if (!mail && p.viewportSize()?.width === 1440)
     await shot(p, admin ? "admin-login" : "login");
   await p
@@ -27,7 +30,11 @@ const button = (p: Page, name: string) =>
 test("provision and activate", async ({ page: p }) => {
   const id = "sample-" + Date.now(),
     email = id + "@example.test";
-  await login(p, true);
+  if (integrated) {
+    if (!process.env.ADMIN_EMAIL || !process.env.ADMIN_PASSWORD)
+      throw Error("Supply disposable backend admin credentials");
+    await login(p, true, process.env.ADMIN_EMAIL, process.env.ADMIN_PASSWORD);
+  } else await login(p, true);
   await expect(
     p.getByRole("heading", { name: "Platform overview" }),
   ).toBeVisible();
@@ -61,9 +68,25 @@ test("provision and activate", async ({ page: p }) => {
     await p.locator("[name=" + field + "]").fill(value);
   await button(p, "Update password").click();
   await button(p, "Continue").click();
-  await expect(p.getByRole("button", { name: /Kibo Commerce/ })).toBeDisabled();
+  const kibo = p.getByRole("button", { name: /Kibo Commerce/ });
+  if (integrated) {
+    await kibo.click();
+    await button(p, "Continue").click();
+    await expect(p.getByLabel(/Application shared secret/)).toHaveAttribute(
+      "type",
+      "password",
+    );
+    await expect(p.getByLabel(/^Tenant ID/)).toBeVisible();
+    await p.getByRole("button", { name: /Back/ }).click();
+    await p.getByRole("button", { name: /Synthetic Demo Commerce/ }).click();
+  } else await expect(kibo).toBeDisabled();
   await button(p, "Continue").click();
   await expect(p.getByLabel(/Product count/)).toBeVisible();
+  if (integrated) {
+    await expect(p.getByLabel(/Product count/)).toHaveValue("100");
+    await expect(p.getByLabel(/History in years/)).toHaveValue("3");
+    await p.getByLabel(/Analysis date/).fill("2027-01-01");
+  }
   await shot(p, "onboarding");
   await button(p, "Save configuration").click();
   await expect(button(p, "Validate connection")).toBeVisible();
@@ -74,11 +97,36 @@ test("provision and activate", async ({ page: p }) => {
   await button(p, "Save and review").click();
   await button(p, "Activate integration").click();
   await button(p, "Start sync").click();
-  await expect(p.getByRole("link", { name: "Open workspace" })).toBeVisible();
+  await expect(p.getByRole("link", { name: "Open workspace" })).toBeVisible({
+    timeout: 90000,
+  });
+  if (integrated) {
+    await expect(
+      p.getByRole("progressbar", { name: "Synchronization progress" }),
+    ).toHaveAttribute("value", "100");
+    const info = await (
+      await p.request.get("/api/clients/" + id + "/integration")
+    ).json();
+    expect(info.counts.products).toBe(100);
+    expect(info.counts.inventory).toBe(200);
+    expect(info.counts.orders).toBeGreaterThan(10000);
+    expect(info.lastSyncAt).toBeTruthy();
+  }
   await p.getByRole("link", { name: "Open workspace" }).click();
   await expect(button(p, "Run analysis")).toBeEnabled();
   await button(p, "Run analysis").click();
-  await expect(p.getByText("fixture_replay", { exact: true })).toBeVisible();
+  if (integrated) {
+    await expect(p.locator("details.trace")).toHaveCount(8);
+    const reportURL = p.url();
+    await p.getByRole("link", { name: "Ask about this run" }).click();
+    await p
+      .getByLabel("Question", { exact: true })
+      .fill("Why is LED-001 critical?");
+    await button(p, "Send question").click();
+    await expect(p.getByRole("log")).toContainText("mock analytics");
+    await p.goto(reportURL);
+  } else
+    await expect(p.getByText("fixture_replay", { exact: true })).toBeVisible();
   await p.getByRole("link", { name: "View recommendations" }).click();
   await expect(
     p.getByRole("button", { name: /LED Decorative Lights/ }),

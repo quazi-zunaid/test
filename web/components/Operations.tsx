@@ -14,14 +14,18 @@ export function Sync({ inline = false }: { inline?: boolean }) {
     [open, set] = useState(false),
     cache = useQueryClient();
   const path = url + "/sync";
+  const integration = useApi<Integration>(url + "/integration");
+  const synthetic = integration.data?.adapterType === "synthetic";
+  const [incremental, selectIncremental] = useState(false);
   const post = useMutation({
     mutationFn: () => {
       const end = new Date();
       end.setUTCDate(end.getUTCDate() + 1);
       end.setUTCHours(0, 0, 0, 0);
       const begin = new Date(end);
-      begin.setUTCFullYear(end.getUTCFullYear() - 2);
+      begin.setUTCFullYear(end.getUTCFullYear() - 3);
       const body: S["SyncRequest"] = {
+        incremental: synthetic && incremental,
         start: begin.toISOString(),
         end: end.toISOString(),
       };
@@ -57,8 +61,21 @@ export function Sync({ inline = false }: { inline?: boolean }) {
       <p>
         {fixture
           ? "Replays the synthetic snapshot. No live commerce data is requested."
-          : "Read products, inventory and the last two years of order history."}
+          : synthetic
+            ? "Generate the configured catalog, order history and inventory snapshots."
+            : "Read the live catalog, inventory and the last three years of orders."}
       </p>
+      {synthetic && !fixture && integration.data?.lastSyncAt && (
+        <label className="row">
+          <input
+            type="checkbox"
+            checked={incremental}
+            disabled={busy}
+            onChange={(e) => selectIncremental(e.target.checked)}
+          />{" "}
+          Refresh recent orders only
+        </label>
+      )}
       <Issue
         error={post.error || q.error}
         retry={q.error ? q.refetch : undefined}
@@ -69,6 +86,23 @@ export function Sync({ inline = false }: { inline?: boolean }) {
             <Badge value={q.data.status} />
             <small>Job {q.data.jobId}</small>
           </div>
+          {q.data.metrics && (
+            <div aria-live="polite">
+              <progress
+                aria-label="Synchronization progress"
+                value={q.data.metrics.progress}
+                max={100}
+              />
+              <p>
+                {q.data.metrics.stage} · {q.data.metrics.progress}%
+              </p>
+              <small>
+                {q.data.metrics.fetched} records fetched ·{" "}
+                {q.data.metrics.inserted} inserted · {q.data.metrics.updated}{" "}
+                updated · {q.data.metrics.skipped} unchanged
+              </small>
+            </div>
+          )}
           <div className="row">
             {Object.entries(q.data.counts).map(([k, v]) => (
               <span key={k}>

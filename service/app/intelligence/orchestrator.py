@@ -148,12 +148,7 @@ async def run_analysis(context: s.ClientContext, run_id: str) -> s.Run:
         )
         if run and run.status == "failed":
             return status(run)
-        if (
-            not run
-            or not run.analysis
-            or run.status != "queued"
-            or context.adapter_type != "synthetic"
-        ):
+        if not run or not run.analysis or run.status != "queued":
             raise ValueError("No eligible queued run")
         work = Pipeline(context, run, db)
         run.status = "running"

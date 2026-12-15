@@ -12,7 +12,7 @@ from app.db import engine
 
 def test_fresh_and_existing():
     config = Config("alembic.ini")
-    assert ScriptDirectory.from_config(config).get_heads() == ["92d24c80af71"]
+    assert ScriptDirectory.from_config(config).get_heads() == ["2fae18cb501a"]
     with engine.connect() as conn:
         config.attributes["connection"] = conn
         for legacy in (False, True):
@@ -36,7 +36,7 @@ def test_fresh_and_existing():
             command.upgrade(config, "head")
             assert (
                 conn.scalar(text("SELECT version_num FROM alembic_version"))
-                == "92d24c80af71"
+                == "2fae18cb501a"
             )
             if legacy:
                 assert conn.scalar(text("SELECT settings FROM clients")) == {

@@ -216,6 +216,7 @@ class SyncJob(Base):
         nullable=False,
     )
     counts = Column(JSONB(none_as_null=True), nullable=False)
+    metrics = Column(JSONB, nullable=True)
     warnings = Column(ARRAY(String), nullable=False)
     error = Column(JSONB(none_as_null=True))
     __table_args__ = (
@@ -497,6 +498,7 @@ class Integration(Base):
     key_version = Column(Integer, nullable=False, default=1)
     config_revision = Column(Integer, nullable=False, default=0)
     validated_revision = Column(Integer)
+    checkpoint = Column(JSONB, nullable=True)
     synced_revision = Column(Integer)
     status = Column(String, nullable=False, default="unconfigured")
     validated_at = Column(DateTime(timezone=True))

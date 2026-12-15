@@ -10,7 +10,9 @@ router = APIRouter()
 
 
 def describe(ctx, row):
-    ready = replay(ctx) and row and row.status == "active"
+    ready = (
+        (replay(ctx) or ctx.adapter_type == "kibo") and row and row.status == "active"
+    )
     return s.Client(
         **ctx.model_dump(),
         integration_status="ready" if ready else "not_configured",
@@ -21,9 +23,10 @@ def describe(ctx, row):
 
 def counts(ctx, db):
     def count(table):
-        return db.scalar(
-            select(func.count()).select_from(scoped(ctx, table).subquery())
-        )
+        stmt = scoped(ctx, table)
+        if table is m.Product and ctx.adapter_type == "synthetic":
+            stmt = stmt.where(m.Product.active.is_(True))
+        return db.scalar(select(func.count()).select_from(stmt.subquery()))
 
     return s.Counts(
         products=count(m.Product), orders=count(m.Order), inventory=count(m.Inventory)
@@ -48,6 +51,8 @@ def products(
     ctx: Context, db: DB, page: Paging, sku: s.Id | None = None
 ) -> s.Page[s.Product]:
     stmt = scoped(ctx, m.Product).order_by(m.Product.sku)
+    if ctx.adapter_type == "synthetic":
+        stmt = stmt.where(m.Product.active.is_(True))
     if sku:
         stmt = stmt.where(m.Product.sku == sku)
     return page.read(db, stmt)

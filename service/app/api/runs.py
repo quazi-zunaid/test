@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import date, datetime
 from uuid import uuid4
 from zoneinfo import ZoneInfo
 
@@ -34,8 +34,15 @@ def start_run(
     check_idle(ctx, db)
     run_id = ("simulation-" if offline else "providers-") + uuid4().hex
     as_of = (
-        (body.as_of or settings.demo_as_of)
-        if offline
+        (
+            body.as_of
+            or date.fromisoformat(
+                db.get(m.Integration, ctx.id).config.get(
+                    "referenceDate", settings.demo_as_of.isoformat()
+                )
+            )
+        )
+        if offline and replay(ctx)
         else datetime.now(ZoneInfo(ctx.timezone)).date()
     )
     report = Analysis(
@@ -55,7 +62,7 @@ def start_run(
             stage="queued",
             progress=0,
             trigger="manual",
-            source_mode="fixture",
+            source_mode="fixture" if ctx.adapter_type == "synthetic" else "live",
             as_of=as_of,
             trace=[],
             analysis=report.model_dump(mode="json"),

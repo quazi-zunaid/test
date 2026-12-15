@@ -410,8 +410,8 @@ export interface paths {
         /** History */
         get: operations["history_clients__id__sync_get"];
         put?: never;
-        /** Sync */
-        post: operations["sync_clients__id__sync_post"];
+        /** Start */
+        post: operations["start_clients__id__sync_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -844,6 +844,16 @@ export interface components {
              * @default 1
              */
             schemaVersion: number;
+            /**
+             * Supportsincremental
+             * @default false
+             */
+            supportsIncremental: boolean;
+            /**
+             * Supportsincoming
+             * @default true
+             */
+            supportsIncoming: boolean;
             /** Capabilities */
             capabilities: string[];
             /** Fields */
@@ -962,7 +972,7 @@ export interface components {
              * @default integer
              * @enum {string}
              */
-            type: "integer" | "password" | "url";
+            type: "integer" | "password" | "url" | "date" | "string" | "boolean";
             /**
              * Secret
              * @default false
@@ -978,7 +988,7 @@ export interface components {
             /** Max */
             max?: number | null;
             /** Default */
-            default?: number | null;
+            default?: number | string | null;
         };
         /** ForecastPoint */
         ForecastPoint: {
@@ -1694,6 +1704,7 @@ export interface components {
             coverageStart: string | null;
             /** Coverageend */
             coverageEnd: string | null;
+            metrics?: components["schemas"]["SyncMetrics"] | null;
             /** Jobid */
             jobId: string;
             /** Clientid */
@@ -1713,6 +1724,46 @@ export interface components {
             warnings: string[];
             error: components["schemas"]["Error"] | null;
         };
+        /** SyncMetrics */
+        SyncMetrics: {
+            /**
+             * Progress
+             * @default 0
+             */
+            progress: number;
+            /**
+             * Stage
+             * @default queued
+             */
+            stage: string;
+            /**
+             * Fetched
+             * @default 0
+             */
+            fetched: number;
+            /**
+             * Inserted
+             * @default 0
+             */
+            inserted: number;
+            /**
+             * Updated
+             * @default 0
+             */
+            updated: number;
+            /**
+             * Skipped
+             * @default 0
+             */
+            skipped: number;
+            /**
+             * Incremental
+             * @default false
+             */
+            incremental: boolean;
+            /** Configrevision */
+            configRevision: number;
+        };
         /** SyncQueued */
         SyncQueued: {
             /** Jobid */
@@ -1727,6 +1778,11 @@ export interface components {
         };
         /** SyncRequest */
         SyncRequest: {
+            /**
+             * Incremental
+             * @default false
+             */
+            incremental: boolean;
             /**
              * Start
              * Format: date-time
@@ -4868,7 +4924,7 @@ export interface operations {
             };
         };
     };
-    sync_clients__id__sync_post: {
+    start_clients__id__sync_post: {
         parameters: {
             query?: never;
             header: {

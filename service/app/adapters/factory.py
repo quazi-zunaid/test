@@ -13,7 +13,7 @@ def synthetic(client, config, credentials):
 
 
 # Only reviewed adapters may receive tenant credentials.
-builders = {"synthetic": synthetic}
+builders = {"synthetic": synthetic, "kibo": KiboAdapter}
 
 
 def get_adapter(client: ClientContext, integration=None) -> CommerceAdapter:

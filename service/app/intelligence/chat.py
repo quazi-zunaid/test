@@ -101,8 +101,14 @@ async def converse(context, question, tools):
         execute(*local_choice(question, tools.rows))
     text = "\n".join(dict.fromkeys(answers)) or "No matching data in this run."
     return s.ChatResponse(
-        answer="Synthetic simulation · mock analytics\n" + text,
-        source_mode="fixture",
+        answer=(
+            "Synthetic simulation"
+            if tools.source_mode == "fixture"
+            else "Live commerce inputs"
+        )
+        + " - mock analytics\n"
+        + text,
+        source_mode=tools.source_mode,
         run_id=tools.run_id,
         evidence=list(references.values()),
         tool_calls=traces,

@@ -58,7 +58,9 @@ def test_post(client, name):
     else:
         assert result.status_code == 202
         assert result.json() == fixture(name + "-queued")
-        assert client.get(path + "/" + name + "-1").json() == fixture(name)
+        result = client.get(path + "/" + name + "-1").json()
+        assert result.pop("metrics")["progress"] == 100
+        assert result == fixture(name)
 
 
 def test_duplicate_seed(db, client):

@@ -3877,8 +3877,8 @@
         "tags": [
           "sync"
         ],
-        "summary": "Sync",
-        "operationId": "sync_clients__id__sync_post",
+        "summary": "Start",
+        "operationId": "start_clients__id__sync_post",
         "security": [
           {
             "APIKeyCookie": []
@@ -6687,6 +6687,16 @@
             "title": "Schemaversion",
             "default": 1
           },
+          "supportsIncremental": {
+            "type": "boolean",
+            "title": "Supportsincremental",
+            "default": false
+          },
+          "supportsIncoming": {
+            "type": "boolean",
+            "title": "Supportsincoming",
+            "default": true
+          },
           "capabilities": {
             "items": {
               "type": "string"
@@ -7120,7 +7130,10 @@
             "enum": [
               "integer",
               "password",
-              "url"
+              "url",
+              "date",
+              "string",
+              "boolean"
             ],
             "title": "Type",
             "default": "integer"
@@ -7161,6 +7174,9 @@
             "anyOf": [
               {
                 "type": "integer"
+              },
+              {
+                "type": "string"
               },
               {
                 "type": "null"
@@ -9535,6 +9551,16 @@
             ],
             "title": "Coverageend"
           },
+          "metrics": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SyncMetrics"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "jobId": {
             "type": "string",
             "minLength": 1,
@@ -9604,6 +9630,62 @@
         ],
         "title": "SyncJob"
       },
+      "SyncMetrics": {
+        "properties": {
+          "progress": {
+            "type": "integer",
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Progress",
+            "default": 0
+          },
+          "stage": {
+            "type": "string",
+            "title": "Stage",
+            "default": "queued"
+          },
+          "fetched": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Fetched",
+            "default": 0
+          },
+          "inserted": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Inserted",
+            "default": 0
+          },
+          "updated": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Updated",
+            "default": 0
+          },
+          "skipped": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Skipped",
+            "default": 0
+          },
+          "incremental": {
+            "type": "boolean",
+            "title": "Incremental",
+            "default": false
+          },
+          "configRevision": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Configrevision"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "configRevision"
+        ],
+        "title": "SyncMetrics"
+      },
       "SyncQueued": {
         "properties": {
           "jobId": {
@@ -9641,6 +9723,11 @@
       },
       "SyncRequest": {
         "properties": {
+          "incremental": {
+            "type": "boolean",
+            "title": "Incremental",
+            "default": false
+          },
           "start": {
             "type": "string",
             "format": "date-time",

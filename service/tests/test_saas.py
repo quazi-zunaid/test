@@ -213,7 +213,7 @@ def test_ssrf(client, monkeypatch):
         body["config"]["url"] = value
         r = client.put("/clients/demo-commerce/integration", json=body)
         assert r.status_code == 422 and value not in r.text
-    assert not client.get("/adapters/kibo/schema").json()["available"]
+    assert client.get("/adapters/kibo/schema").json()["available"]
     assert (
         client.put(
             "/clients/kibo-demo/integration", json=config() | {"adapterType": "kibo"}

@@ -38,7 +38,9 @@ def seed(db: Session):
                     config_revision=int(demo),
                     validated_revision=1 if demo else None,
                     synced_revision=1 if demo else None,
-                    config={"historyYears": 3, "productCount": 1} if demo else {},
+                    config={"historyYears": 3, "productCount": 1, "_replay": True}
+                    if demo
+                    else {},
                 )
             )
     db.flush()
