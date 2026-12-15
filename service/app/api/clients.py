@@ -1,10 +1,11 @@
-from fastapi import APIRouter
-from sqlalchemy import func, select
+from collections import defaultdict
 
 from app import models as m
 from app import schemas as s
 from app.api.auth import Actor
 from app.dependencies import DB, Context, Paging, check_range, replay, scoped
+from fastapi import APIRouter
+from sqlalchemy import func, select, tuple_
 
 router = APIRouter()
 
@@ -66,25 +67,35 @@ def inventory(
     if sku:
         stmt = stmt.where(m.Inventory.sku == sku)
 
-    def expand(row):
+    result = page.read(db, stmt)
+    locations = result["items"]
+    by_location = defaultdict(list)
+    if locations:
         shipments = (
             scoped(ctx, m.InboundShipment)
-            .filter_by(sku=row.sku, location_id=row.location_id)
+            .where(
+                tuple_(m.InboundShipment.sku, m.InboundShipment.location_id).in_(
+                    [(r.sku, r.location_id) for r in locations]
+                )
+            )
             .order_by(m.InboundShipment.shipment_id)
         )
-        data = {
-            k: getattr(row, k)
-            for k in s.Inventory.model_fields
-            if k != "inbound_shipments"
-        }
-        return s.Inventory(
-            **data,
-            inbound_shipments=list(db.scalars(shipments))
-            if row.inbound_known
+        for sh in db.scalars(shipments):
+            by_location[sh.sku, sh.location_id].append(sh)
+    result["items"] = [
+        s.Inventory(
+            **{
+                k: getattr(r, k)
+                for k in s.Inventory.model_fields
+                if k != "inbound_shipments"
+            },
+            inbound_shipments=by_location[r.sku, r.location_id]
+            if r.inbound_known
             else None,
         )
-
-    return page.read(db, stmt, expand)
+        for r in locations
+    ]
+    return result
 
 
 @router.get("/clients/{id}/orders")

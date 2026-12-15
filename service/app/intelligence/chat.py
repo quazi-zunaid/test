@@ -48,6 +48,35 @@ def local_choice(question, rows):
 
 
 async def converse(context, question, tools):
+    # Local numerical requests must use the exact question (especially delay
+    # days). General live questions keep the provider's read-only tool loop.
+    analytical = re.search(
+        r"what if|what happens|suppose|simulate|delay|\blate\b|accur|backtest|wape|insufficient|histor|evidence|associated",
+        question,
+        re.IGNORECASE,
+    )
+    if tools.computed and (settings.app_mode == "fixture" or analytical):
+        start = time.perf_counter()
+        name, lines, rows = tools.computed_answer(question)
+        return s.ChatResponse(
+            answer=f"Computed analysis {tools.run_id} ({tools.report['commerceMode']}).\n"
+            + "\n".join(lines),
+            source_mode=tools.source_mode,
+            run_id=tools.run_id,
+            evidence=[
+                s.Reference(recommendation_id=r.id, sku=r.sku, event_id=e)
+                for r in rows
+                for e in (r.event_ids or [None])
+            ],
+            tool_calls=[
+                s.Trace(
+                    tool=name,
+                    status="completed",
+                    duration_ms=int((time.perf_counter() - start) * 1000),
+                    result_count=len(lines),
+                )
+            ],
+        )
     traces = []
     references = {}
     answers = []
@@ -106,7 +135,11 @@ async def converse(context, question, tools):
             if tools.source_mode == "fixture"
             else "Live commerce inputs"
         )
-        + " - mock analytics\n"
+        + (
+            f" - Computed analysis {tools.run_id}\n"
+            if tools.computed
+            else " - mock analytics\n"
+        )
         + text,
         source_mode=tools.source_mode,
         run_id=tools.run_id,

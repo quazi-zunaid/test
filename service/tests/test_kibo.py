@@ -8,13 +8,12 @@ from collections import Counter
 
 import httpx
 import pytest
-from pydantic import SecretStr
-from sqlalchemy import select
-
 from app import models as m
 from app.adapters import kibo_http as wire
 from app.config import settings
 from app.fixtures import fixture
+from pydantic import SecretStr
+from sqlalchemy import select
 
 CONFIG = {
     "tenantId": 123,
@@ -199,8 +198,11 @@ def test_pipeline(client, db, provider, caplog):
     report = client.get(BASE + "/runs/" + queued["runId"] + "/report").json()
     assert (
         len(report["steps"]) == 8
-        and report["mockAnalytics"]
+        and not report["mockAnalytics"]
+        and report["quality"]["unknownTestFlags"] >= 1
+        and report["quality"]["insufficientSkus"] >= 1
         and not report["summary"]["actions"]
+        and "test-order flags" in report["summary"]["summary"]
     )
     prior = provider["calls"][wire.AUTH]
     assert client.put(path, json=body(1)).json()["secretConfigured"]["sharedSecret"]

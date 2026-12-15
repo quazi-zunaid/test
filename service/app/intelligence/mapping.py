@@ -1,11 +1,10 @@
 import json
 from hashlib import sha256
 
-from pydantic import Field
-
 from app.config import settings
 from app.integrations import llm
 from app.schemas import ClientContext, Event, EventProduct, Product, Relevance
+from pydantic import Field
 
 
 class Match(llm.Strict):
@@ -35,6 +34,19 @@ async def map_products(
     if not active or (not event.verified and event.source_mode != "fixture"):
         return []
     if settings.app_mode == "fixture":
+        if event.verified and event.name == "Holi":
+            return [
+                EventProduct(
+                    client_id=context.id,
+                    event_id=event.id,
+                    sku=p.sku,
+                    relevance="high" if p.category == "Festival colours" else "medium",
+                    reason="Offline hypothesis based on colour celebrations and festive clothing.",
+                    evidence_status="hypothesis",
+                )
+                for p in active.values()
+                if p.category in {"Festival colours", "Clothing"}
+            ]
         if (
             context.adapter_type != "synthetic"
             or event.id != "evt-demo-1"

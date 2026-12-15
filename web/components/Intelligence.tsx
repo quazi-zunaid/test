@@ -21,7 +21,14 @@ import {
   Panel,
 } from "./ui";
 import { Table, Filter, SearchBox } from "./Table";
-import { Assumptions, Drawer, EventDetail, Product, Source } from "./Evidence";
+import {
+  Method,
+  Assumptions,
+  Drawer,
+  EventDetail,
+  Product,
+  Source,
+} from "./Evidence";
 import { Demand, Series } from "./Charts";
 import { Operations } from "./Operations";
 import { Overview } from "./Overview";
@@ -133,7 +140,16 @@ function Events({ d }: { d: Data }) {
               </p>
               {rows.map((r) => (
                 <div key={r.id} className="row">
-                  <strong>{r.productName}</strong>
+                  <strong>
+                    {r.productName} / {r.sku}
+                  </strong>
+                  {d.report?.associations?.[r.sku]
+                    ?.filter((a) => a.eventId === e.id)
+                    .map((a) => (
+                      <span key={a.eventId}>
+                        {a.status} / median observed ratio {num(a.median)}
+                      </span>
+                    ))}
                   <span>
                     {r.evidence.uplift != null
                       ? r.evidence.uplift + "× uplift"
@@ -215,12 +231,13 @@ function Forecasts({ d }: { d: Data }) {
                   <Loading />
                 ) : null}
               </Panel>
-              <Panel title="Event window · units">
+              <Panel title="Demand window / units">
                 <Demand row={row} />
               </Panel>
             </div>
             <Panel title="Forecast methodology">
               <p>{row.explanation}</p>
+              {detail.data && <Method detail={detail.data} />}
               <Assumptions r={row} />
             </Panel>
           </div>
@@ -239,8 +256,7 @@ function Forecasts({ d }: { d: Data }) {
                 )),
               )}
             <p className="fine">
-              Window-level comparisons require measured sales for each
-              occurrence. No confidence intervals were supplied.
+              Historical associations alone cannot establish causation.
             </p>
           </Panel>
         </>
@@ -411,7 +427,7 @@ function Risks({
               (r) => num(r.safetyStockQty),
               (r) => r.safetyStockQty,
             ],
-            ["Lead time", lead],
+            ["Current lead time", lead],
             [
               "Sales at risk",
               (r) => money(r.revenueAtRisk, r.currency),

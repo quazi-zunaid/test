@@ -122,6 +122,69 @@ export function Assumptions({ r }: { r: S["Recommendation"] }) {
     </>
   );
 }
+export function Method({ detail }: { detail: S["RecommendationDetail"] }) {
+  const m = detail.method,
+    p = detail.projection;
+  if (!m) return null;
+  return (
+    <div className="stack">
+      <h3>
+        {m.model ?? "Insufficient history"} / {m.version}
+      </h3>
+      <p>
+        {m.reason} {num(m.units)} net units over {m.days} covered days. Forecast
+        confidence {m.confidence}.
+      </p>
+      <p>
+        Full horizon expected units {num(m.adjustedTotal)} against{" "}
+        {num(m.baselineTotal)} baseline. Window {date(p?.windowStart)} to{" "}
+        {date(p?.windowEnd)}.
+      </p>
+      {m.evaluation.adjusted ? (
+        <>
+          <h3>Rolling holdout</h3>
+          {(["naive", "baseline", "adjusted"] as const).map((k) => {
+            const x = m.evaluation[k];
+            return (
+              x && (
+                <p key={k}>
+                  {k} / MAE {num(x.mae)}, RMSE {num(x.rmse)}, WAPE{" "}
+                  {x.wape == null
+                    ? "unavailable"
+                    : (x.wape * 100).toFixed(1) + "%"}
+                  , bias {num(x.bias)}
+                </p>
+              )
+            );
+          })}
+          <small>
+            Daily ranges use empirical residuals. Calendar evaluation is
+            retrospective.
+          </small>
+        </>
+      ) : (
+        <p>No reliable holdout available.</p>
+      )}
+      {detail.associations?.map((a) => (
+        <div key={a.eventId}>
+          <h3>
+            {a.name} / {a.status}
+          </h3>
+          <p>
+            Applied factor {num(a.factor)} across {a.usable} usable occurrences
+          </p>
+          {a.samples.map((x) => (
+            <p key={x.date}>
+              {date(x.date)} / {num(x.observed)} observed vs {num(x.baseline)}{" "}
+              typical units (
+              {x.percent == null ? "no ratio" : num(x.percent) + "%"})
+            </p>
+          ))}
+        </div>
+      ))}
+    </div>
+  );
+}
 export function Drawer({
   sku,
   data,
@@ -180,8 +243,78 @@ export function Drawer({
             </p>
           </Panel>
           <Panel title="Forecast evidence">
+            <Method detail={q.data} />
             <Assumptions r={r} />
           </Panel>
+          {q.data.projection && (
+            <Panel title="Pooled inventory projection">
+              <Info
+                rows={[
+                  [
+                    "First unmet demand",
+                    q.data.projection.firstStockout
+                      ? date(q.data.projection.firstStockout)
+                      : q.data.stockTimeline.length
+                        ? "None in horizon"
+                        : "Unavailable",
+                  ],
+                  ["Closing units", num(q.data.projection.closing)],
+                  [
+                    "Lead time",
+                    num(q.data.projection.leadDays) +
+                      " days / " +
+                      q.data.projection.leadSource,
+                  ],
+                  ["Earliest arrival", date(q.data.projection.earliestArrival)],
+                  ["Unmet before arrival", num(q.data.projection.unavoidable)],
+                ]}
+              />
+              {q.data.projection.locations.map((l) => (
+                <p key={l.locationId}>
+                  {l.locationId} / {num(l.availableQty)} available on{" "}
+                  {date(l.observedAt)}
+                  {l.inboundShipments?.map((s) => (
+                    <span className="block" key={s.shipmentId}>
+                      {num(s.quantity)} {s.status} due {date(s.eta)}
+                    </span>
+                  ))}
+                </p>
+              ))}
+              {!!q.data.stockTimeline.length && (
+                <details>
+                  <summary>Daily stock and receipts</summary>
+                  <div className="max-h-72 overflow-auto">
+                    <table>
+                      <thead>
+                        <tr>
+                          {[
+                            "Date",
+                            "Demand",
+                            "Receipts",
+                            "Closing",
+                            "Unmet",
+                          ].map((k) => (
+                            <th key={k}>{k}</th>
+                          ))}
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {q.data.stockTimeline.map((x) => (
+                          <tr key={x.date}>
+                            <td>{x.date}</td>
+                            <td>{num(x.demand)}</td>
+                            <td>{num(x.receipts)}</td>
+                            <td>{num(x.projectedAvailableQty)}</td>
+                            <td>{num(x.unmet)}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </details>
+              )}
+            </Panel>
+          )}
           <Panel title="Sales and demand">
             <Series detail={q.data} />
           </Panel>

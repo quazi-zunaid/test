@@ -367,6 +367,9 @@ class Run(RunSummary):
 
 
 class KPIs(Model):
+    forecasted_skus: Qty | None = None
+    critical_shortages: Qty | None = None
+    unknown_exposures: Qty | None = None
     upcoming_events: Qty
     at_risk_skus: Qty
     recommended_units: Qty | None
@@ -389,7 +392,7 @@ class Dashboard(Model):
 class Reference(Model):
     recommendation_id: Id
     sku: Id
-    event_id: Id
+    event_id: Id | None
 
 
 class ChatResponse(Model):
@@ -414,15 +417,101 @@ class HistoryPoint(Model):
 
 class ForecastPoint(Model):
     date: Date
-    quantity: Qty
+    quantity: Rate
+    baseline: Rate | None = None
+    increment: Rate | None = None
+    factor: Rate | None = None
+    event_ids: list[Id] = Field(default_factory=list)
+    lower: Rate | None = None
+    upper: Rate | None = None
+
+
+class Metrics(Model):
+    days: Qty
+    observed: Rate
+    mae: Rate
+    rmse: Rate
+    wape: Rate | None
+    bias: float
+    squared: Rate
+    signed: float
+    absolute: Rate
+
+
+class Evaluation(Model):
+    selection_folds: Qty | None = None
+    holdout_folds: Qty | None = None
+    holdout_start: Date | None = None
+    naive: Metrics | None = None
+    baseline: Metrics | None = None
+    adjusted: Metrics | None = None
+
+
+class ModelResult(Model):
+    model: str | None
+    version: str
+    training_start: Date | None
+    training_end_exclusive: Date
+    days: Qty
+    sales_days: Qty
+    units: Rate
+    confidence: Confidence
+    reason: str | None
+    evaluation: Evaluation
+    baseline_total: Rate | None = None
+    adjusted_total: Rate | None = None
+
+
+class Sample(Model):
+    date: Date
+    baseline: Rate
+    observed: Rate
+    increment: float
+    ratio: Rate | None
+    days: Qty
+    percent: float | None
+
+
+class Association(Model):
+    event_id: Id
+    name: str
+    status: EvidenceStatus
+    samples: list[Sample]
+    usable: Qty
+    median: Rate | None
+    variability: Rate | None
+    factor: Rate
+
+
+class Projection(Model):
+    locations: list[Inventory]
+    lead_days: Qty | None
+    lead_source: LeadSource
+    warnings: list[str]
+    first_stockout: Date | None
+    first_breach: Date | None
+    unmet: Rate | None
+    closing: Rate | None
+    urgent: bool
+    earliest_arrival: Date | None
+    unavoidable: Rate | None
+    window_start: Date | None = None
+    window_end: Date | None = None
+    window_days: Qty | None = None
 
 
 class StockPoint(Model):
     date: Date
-    projected_available_qty: StrictInt
+    projected_available_qty: float
+    demand: Rate | None = None
+    receipts: Qty | None = None
+    unmet: Rate | None = None
 
 
 class RecommendationDetail(Model):
+    method: ModelResult | None = None
+    projection: Projection | None = None
+    associations: list[Association] = Field(default_factory=list)
     recommendation: Recommendation
     history: list[HistoryPoint]
     forecast: list[ForecastPoint]

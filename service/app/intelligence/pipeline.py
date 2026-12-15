@@ -5,13 +5,13 @@ from datetime import datetime, time
 from typing import Literal
 from zoneinfo import ZoneInfo
 
-from pydantic import Field
-from sqlalchemy import select
-
 from app import models as m
 from app import schemas as s
 from app.config import settings
 from app.integrations import llm
+from pydantic import Field
+from sqlalchemy import select
+from sqlalchemy.dialects.postgresql import insert
 
 from . import discovery, mapping, reporting
 from .mock_analytics import MockAnalytics
@@ -29,6 +29,14 @@ class Analysis(s.Model):
     horizon_days: int
     discovery_mode: Literal["fixture", "live"]
     mock_analytics: bool = True
+    commerce_mode: s.AdapterType | None = None
+    mapping_mode: Literal["fixture", "live"] | None = None
+    calculation_mode: Literal["fixture", "computed"] = "fixture"
+    model_version: str | None = None
+    quality: dict = Field(default_factory=dict)
+    policy: dict = Field(default_factory=dict)
+    evaluation: dict = Field(default_factory=dict)
+    associations: dict[str, list[s.Association]] = Field(default_factory=dict)
     warnings: list[str] = Field(default_factory=list)
     steps: list[Step] = Field(default_factory=list)
     events: list[s.Event] = Field(default_factory=list)
@@ -52,6 +60,7 @@ class Pipeline:
         self.evidence = []
         self.forecasts = defaultdict(list)
         self.rows = []
+        self.snapshots = {}
 
     async def get_catalog_summary(self, args):
         stmt = (
@@ -75,9 +84,14 @@ class Pipeline:
         found = await discovery.discover(
             self.ctx, self.run.as_of, self.report.horizon_days, self.categories
         )
-        self.report.events = found.events
+        self.report.events = [
+            e
+            for e in found.events
+            if (e.id == "evt-demo-1") == self.report.mock_analytics
+            or e.source_mode != "fixture"
+        ]
         self.report.warnings.extend(found.warnings)
-        return len(found.events), {
+        return len(self.report.events), {
             "providers": found.providers,
             "events": [
                 {
@@ -86,7 +100,7 @@ class Pipeline:
                     "verified": e.verified,
                     "sourceMode": e.source_mode,
                 }
-                for e in found.events
+                for e in self.report.events
             ],
         }
 
@@ -95,7 +109,11 @@ class Pipeline:
             e
             for e in self.report.events
             if e.verified
-            or (settings.app_mode == "fixture" and e.source_mode == "fixture")
+            or (
+                self.report.mock_analytics
+                and settings.app_mode == "fixture"
+                and e.source_mode == "fixture"
+            )
         ]
         if args.eventId:
             if args.eventId not in {e.id for e in eligible}:
@@ -256,10 +274,27 @@ class Pipeline:
             self.db.add(
                 m.RunEvent(client_id=self.ctx.id, run_id=self.run.id, event_id=event.id)
             )
-        for match in self.report.mappings:
-            self.db.merge(m.EventProduct(**match.model_dump(by_alias=False)))
+        if self.report.mappings:
+            stmt = insert(m.EventProduct).values(
+                [r.model_dump(by_alias=False) for r in self.report.mappings]
+            )
+            self.db.execute(
+                stmt.on_conflict_do_update(
+                    index_elements=["client_id", "event_id", "sku"],
+                    set_={
+                        k: getattr(stmt.excluded, k)
+                        for k in ("reason", "relevance", "evidence_status")
+                    },
+                )
+            )
+
         for row in self.rows:
-            self.db.add(m.Recommendation(**row.model_dump(by_alias=False)))
+            self.db.add(
+                m.Recommendation(
+                    **row.model_dump(by_alias=False),
+                    snapshot=self.snapshots.get(row.sku),
+                )
+            )
         self.db.flush()
 
     async def get_run_recommendations(self, args):
@@ -288,10 +323,16 @@ class Pipeline:
 
     async def generate_summary(self, args):
         try:
-            self.report.summary = await reporting.summarize(self.ctx, self.rows)
+            actionable = [r for r in self.rows if r.forecast_qty is not None]
+            self.report.summary = await reporting.summarize(self.ctx, actionable)
+            if not actionable and self.rows and not self.report.mock_analytics:
+                self.report.summary = s.Summary(
+                    summary="Insufficient eligible sales. " + self.rows[0].explanation,
+                    actions=[],
+                )
         except llm.ProviderError:
             self.report.warnings.append("Using deterministic summary")
-            self.report.summary = reporting.fallback(self.rows)
+            self.report.summary = reporting.fallback(actionable)
         return len(self.report.summary.actions), self.report.summary.model_dump(
             mode="json"
         )

@@ -116,18 +116,113 @@ test("provision and activate", async ({ page: p }) => {
   await expect(button(p, "Run analysis")).toBeEnabled();
   await button(p, "Run analysis").click();
   if (integrated) {
-    await expect(p.locator("details.trace")).toHaveCount(8);
+    await expect(p.locator("details.trace")).toHaveCount(8, { timeout: 60000 });
     const reportURL = p.url();
+    const root = "/api/clients/" + id;
+    const get = async (path: string) => {
+      const res = await p.request.get(root + path);
+      expect(res.ok()).toBeTruthy();
+      return res.json();
+    };
+    const dash = await get("/dashboard");
+    const run = await get("/runs/" + dash.runId);
+    const report = await get("/runs/" + dash.runId + "/report");
+    expect(report.calculationMode).toBe("computed");
+    expect(report.horizonDays).toBe(90);
+    expect(run.asOf).toBe("2027-01-01");
+    expect(report.quality.eligibleOrders).toBeGreaterThan(10000);
+    expect(report.evaluation.portfolio.adjusted.skus).toBeGreaterThan(0);
+    const supported = report.mappings.find(
+      (x: { evidenceStatus: string }) => x.evidenceStatus === "supported",
+    );
+    expect(supported).toBeTruthy();
+    const seasonal = await get("/recommendations/" + supported.sku);
+    expect(seasonal.method.adjustedTotal).toBeGreaterThan(
+      seasonal.method.baselineTotal,
+    );
+    expect(seasonal.stockTimeline).toHaveLength(90);
+    const control = await get("/recommendations/BAS-009");
+    expect(control.method.adjustedTotal).toBe(control.method.baselineTotal);
+    const led = await get("/recommendations/LED-001");
+    if (process.env.REPORT_DEMO === "1") {
+      console.log(
+        JSON.stringify({
+          run: dash.runId,
+          elapsedMs: Date.parse(run.endedAt) - Date.parse(run.startedAt),
+          quality: report.quality,
+          kpis: dash.kpis,
+          metrics: report.evaluation.portfolio,
+          counts: report.steps.map(
+            (s: { resultCount: number }) => s.resultCount,
+          ),
+          supported: report.mappings.filter(
+            (m: { evidenceStatus: string }) => m.evidenceStatus === "supported",
+          ).length,
+        }),
+      );
+      for (const sku of [
+        supported.sku,
+        "BAS-009",
+        "LED-011",
+        "LED-001",
+        "TEC-002",
+        "TEE-004",
+        "AIR-003",
+      ]) {
+        const d = await get("/recommendations/" + sku);
+        const r = d.recommendation;
+        console.log(
+          JSON.stringify({
+            sku,
+            days: d.method.days,
+            model: d.method.model,
+            total: d.method.adjustedTotal,
+            base: r.baselineQty,
+            window: r.forecastQty,
+            pre: r.preWindowDemand,
+            available: r.availableQty,
+            incoming: r.eligibleIncoming,
+            shortage: r.shortageQty,
+            safety: r.safetyStockQty,
+            restock: r.restockQty,
+            risk: r.risk,
+            orderBy: r.orderBy,
+            stockout: d.projection.firstStockout,
+            exposure: r.revenueAtRisk,
+            association: d.associations[0],
+          }),
+        );
+      }
+    }
     await p.getByRole("link", { name: "Ask about this run" }).click();
     await p
       .getByLabel("Question", { exact: true })
       .fill("Why is LED-001 critical?");
     await button(p, "Send question").click();
-    await expect(p.getByRole("log")).toContainText("mock analytics");
+    await expect(p.getByRole("log")).toContainText("Computed analysis");
+    await expect(p.getByRole("log")).toContainText(
+      "restock " + led.recommendation.restockQty,
+    );
+    await p.goto("/app/" + id + "/dashboard");
+    await expect(p.getByText(/Computed on synthetic commerce/)).toContainText(
+      dash.kpis.forecastedSkus + " forecasted SKUs",
+    );
+    await p.goto("/app/" + id + "/forecasts");
+    await p.getByLabel("Forecast product").selectOption(supported.sku);
+    await expect(p.getByText("Rolling holdout")).toBeVisible();
+    await expect(p.getByText("Holi / supported")).toBeVisible();
+    await p.goto("/app/" + id + "/events");
+    await expect(p.getByText(/median observed ratio/).first()).toBeVisible();
     await p.goto(reportURL);
   } else
     await expect(p.getByText("fixture_replay", { exact: true })).toBeVisible();
   await p.getByRole("link", { name: "View recommendations" }).click();
+  if (integrated) {
+    await p.getByRole("searchbox").fill("LED-001");
+    await p.getByRole("button", { name: /LED Decorative Lights/ }).click();
+    await expect(p.getByText("Pooled inventory projection")).toBeVisible();
+    await p.keyboard.press("Escape");
+  }
   await expect(
     p.getByRole("button", { name: /LED Decorative Lights/ }),
   ).toBeVisible();

@@ -1,10 +1,9 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Query
-
 from app import models as m
 from app import schemas as s
 from app.dependencies import DB, Context, Paging, RunId, require, resolve_run, scoped
+from fastapi import APIRouter, Query
 
 router = APIRouter(prefix="/clients/{id}")
 
@@ -34,11 +33,12 @@ def recommendations(
     return page.read(db, stmt)
 
 
-@router.get("/recommendations/{sku}")
+@router.get("/recommendations/{sku}", response_model_exclude_unset=True)
 def detail(
     ctx: Context, db: DB, sku: s.Id, run_id: RunId = None
 ) -> s.RecommendationDetail:
-    row = require(db.scalar(for_run(ctx, db, run_id).filter_by(sku=sku)))
-    return s.RecommendationDetail(
-        recommendation=row, history=[], forecast=[], stock_timeline=[]
-    )
+    from app.intelligence.computed import detail as snapshot_detail
+
+    run = require(resolve_run(ctx, db, run_id))
+    row = require(db.get(m.Recommendation, (ctx.id, run.id, sku)))
+    return snapshot_detail(row, run.analysis or {})

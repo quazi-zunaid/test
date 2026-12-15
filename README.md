@@ -2,11 +2,17 @@
 
 The Next.js dashboard and FastAPI service run together with PostgreSQL. The dashboard uses its same-origin `/api` proxy for authentication, administration, onboarding, analysis and chat. See the [API walkthrough and complete route inventory](docs/stage-1a.md).
 
+## Stage 3 forecasting and inventory
+
+[Analytical policy, measured results, reproduction steps and limitations](docs/forecasting-inventory.md)
+
+Use the standard Compose stack below with APP_MODE=fixture for the offline demonstration. All new clients use computed analytics. The default 90-day example produced forecasts for 100 products, with holdout coverage for 95. Daily forecast error was high. Treat recommendations as planning scenarios and verify supplier constraints before acting.
+
 ## Stage 2 data adapters
 
 [Adapter guide, field mappings, synchronization and official Kibo sources](docs/data-adapters.md)
 
-For the demonstration, create a **new** synthetic client. Use region IN, Asia/Kolkata, INR, 100 products, three years, seed 42 and analysis date 2027-01-01. Start sync and wait for completion. The measured database result is 100 products, 14,134 orders, 22,959 lines, 200 location snapshots and 50 incoming shipments. The original Demo Commerce seed retains the small replay for regression checks. Forecasting and replenishment are still mocked.
+For the demonstration, create a **new** synthetic client. Use region IN, Asia/Kolkata, INR, 100 products, three years, seed 42 and analysis date 2027-01-01. Start sync and wait for completion. The measured database result is 100 products, 14,134 orders, 22,959 lines, 200 location snapshots and 50 incoming shipments. The original Demo Commerce seed retains the small replay for regression checks. Run a 90-day analysis for [computed demand, holdouts and replenishment](docs/forecasting-inventory.md). The offline calendar covers Holi in March 2027.
 
 For Kibo, enter the tenant ID, site ID, application client ID and shared secret in the wizard. Optional catalog IDs and returns access are documented in the guide. Live validation and sync contact Kibo even when AI discovery is offline. Only mocked Kibo HTTP has been verified.
 
@@ -39,10 +45,10 @@ Open [health](http://localhost:8000/health) or [API schemas](http://localhost:80
 
 ### Sign in and run an analysis
 
-1. Visit [admin sign-in](http://localhost:3000/admin/login) with your bootstrap account. Create a draft and provision a unique owner email and temporary password. Sign out, visit [client sign-in](http://localhost:3000/login), change the password, configure synthetic commerce, validate, save preferences, activate and sync. Choose region IN and at least 32 forecast days for the included festival. Run analysis and open the trace. Ask the assistant why LED-001 is critical.
+1. Visit [admin sign-in](http://localhost:3000/admin/login) with your bootstrap account. Create a draft and provision a unique owner email and temporary password. Sign out, visit [client sign-in](http://localhost:3000/login), change the password, configure synthetic commerce, validate, save preferences, activate and sync. Choose region IN and 90 forecast days for the offline calendar. Run analysis and open the trace. Ask the assistant which SKUs may run out and how accurate the forecasts were.
 2. The dashboard proxy forwards cookies, Origin and X-CSRF-Token. Existing fixture accounts and JSON files are independent of this database. To use Demo Commerce, provision its owner through the admin Users tab. Platform access alone grants no tenant analysis rights.
 
-Use standard `compose.yaml` and leave `PORTAL_MODE` unset. `APP_MODE=fixture` selects offline synthetic analysis while FastAPI continues to enforce authentication and tenant access. The legacy `compose.portal.yaml` overlay and `web/tests/portal.spec.ts` target the earlier development fixture service. Its sample credentials do not authenticate with FastAPI.
+Use standard `compose.yaml` and leave `PORTAL_MODE` unset. `APP_MODE=fixture` selects offline synthetic analysis while FastAPI continues to enforce authentication and tenant access. By default the legacy `compose.portal.yaml` overlay and browser suite target the earlier fixture service. Use TEST_BACKEND=1 with the [authenticated browser procedure](docs/data-adapters.md#verify) for the integrated demonstration. Its sample credentials do not authenticate with FastAPI.
 
 For local web development, start only the backend with `docker compose up -d --build --wait service`. With Node 22, set `PORTAL_API_URL=http://127.0.0.1:8000` and `APP_ORIGIN=http://localhost:3000` in the web server environment. Run `npm ci` and `npm run dev -- --webpack --port 3000` from `web`. Check the frontend with `npm run typecheck`, `npm run lint` and `npm run build`.
 
@@ -76,7 +82,7 @@ The generator stores raw business data. Lead time preferences, safety policy, se
 
 The API accepts `asOf` only in offline mode. Synthetic runs default to the integration reference date or `DEMO_AS_OF`. The search window includes the start date and excludes the end. A short horizon can produce no events. The original seed has a compact replay trace only. The report endpoint applies to newly executed runs. A concurrent request gets 409. An interrupted analysis is marked failed when this single service process restarts.
 
-**Default offline run.** With synthetic commerce, `APP_MODE=fixture` never contacts providers. The server runs the tools against the existing synthetic files and database records. The fixture maps Demo Festival to LED-001. The original one-SKU replay has an event forecast of 1,800 units, available stock of 450 and a mock restock recommendation of 1,530. The report driver is `server`. There are no invented model calls. The local assistant routes questions about events, inventory, risks, forecasts and summaries to the same read-only tools used in provider mode.
+**Default offline run.** Set APP_MODE=fixture. New clients calculate forecasts from synchronized sales without provider keys. Only the original Demo Commerce replay uses fixed recommendations. Open Demand Forecasts for the rolling holdout, then select a recommendation for daily stock, receipts and deadlines. In chat try 'Why HOL-010 for Holi?' or 'What happens if incoming stock is 7 days late for TEC-002?'
 
 **Optional provider integration.** To test external discovery against the synthetic catalog set these fields in the untracked root .env and recreate the service with `docker compose up -d --force-recreate --wait service`.
 
@@ -90,7 +96,7 @@ OPENAI_SEARCH_MODEL=
 
 Supply the key and model names server-side. The general model must support Responses function calling and structured output. The search model must support the web search tool. This opt-in sends region, category and product metadata, compact analytical facts, and chat questions to the configured providers as appropriate. Do not include personal information in chat. API usage may incur charges. Provider mode uses today's date in the client timezone. Omit `asOf`. Without the synthetic opt-in, live mode seeds metadata only. Kibo requires an activated tenant configuration.
 
-Synthetic runs and chat retain the `fixture` label. Kibo inputs are labeled `live` and all reports retain `mockAnalytics`. The report distinguishes `discoveryMode`, `mockAnalytics`, each step's driver, and each event's source mode. A `partial` run includes warnings and can still expose grounded results. A failed run does not replace the last usable dashboard. If switching modes, the API isolates the two sets of run IDs.
+Synthetic runs and chat retain the `fixture` label. Kibo commerce inputs are labeled `live`. Use `calculationMode`, `commerceMode`, `mappingMode` and `modelVersion` for provenance. The report distinguishes `discoveryMode`, `mockAnalytics`, each step's driver, and each event's source mode. A `partial` run includes warnings and can still expose grounded results. A failed run does not replace the last usable dashboard. If switching modes, the API isolates the two sets of run IDs.
 
 ### Evidence and model boundaries
 
@@ -98,8 +104,8 @@ Synthetic runs and chat retain the `fixture` label. Kibo inputs are labeled `liv
 - Web discovery uses up to three Responses requests for candidates, a second date check by name, and past occurrences. Only inline HTTPS citation annotations on the matching line count. An upcoming web event must match region, normalized name and inclusive dates across both searches and have citations from two distinct domain groups. This is corroboration of search results. It does not independently audit the publisher's page. Tentative events are excluded from mapping. Historical dates require their own citations. The API exposes source links in the report and event list. The dashboard shows links alongside sourced results.
 - Provider caches are in memory for 24 hours and scoped by client, region and window. On provider failure only previously verified entries can be served stale. The registry merges duplicate occurrences, and each run retains a snapshot of its own evidence. Discovery returns up to five events. Provider mapping uses up to 50 active SKUs and rejects invented IDs and duplicate matches. Relevance remains a hypothesis.
 - The server enforces the stage order. OpenAI can prioritize an eligible event and select read-only chat tools. The run agent is bounded to eight requests and the assistant to four selection rounds. Model failures trigger local fallbacks where possible. Tool outputs return with matching call IDs. The run report stores summarized results and sources without provider keys, raw order lines or prompts.
-- Reporting uses a constrained model-selected title, action wording and ranking. The server renders all figures from persisted recommendations. Arbitrary model prose cannot change quantities, currency or revenue. Chat is single-turn. Hypothetical stock changes are explicitly unsupported by the mock.
-- Developer 3 can replace the engine factory in [pipeline.py](service/app/intelligence/pipeline.py). [MockAnalytics](service/app/intelligence/mock_analytics.py) implements the existing `analyze_history`, `forecast_demand` and `calculate_restock` signatures. Its consolidation method reuses a single fixed LED example across matched events. It does not measure uplift, extrapolate to new SKUs or calculate a real procurement deadline for live events. Replace consolidation and simulation labels when integrating actual analytics.
+- Reporting uses a constrained model-selected title, action wording and ranking. The server renders all figures from persisted recommendations. Arbitrary model prose cannot change quantities, currency or revenue. Chat is single-turn. Computed runs support hypothetical delays to confirmed receipts.
+- [ComputedPipeline](service/app/intelligence/computed.py) runs batched normalized demand, event associations, model selection and stock projections. The [analytical guide](docs/forecasting-inventory.md) explains settings and limitations. Migration ab38ec0d75fe adds a nullable SKU snapshot column. Startup applies migrations automatically.
 
 ## Shared contracts
 
@@ -138,4 +144,4 @@ The OpenAPI export does not connect to the database. Run database commands insid
 | Developer 3 | `feat/forecast-inventory` | Use dated order lines and inventory contracts for seasonal evidence, forecasting, restock calculations and tests. |
 | Developer 4 | `feat/dashboard` | Use the generated types and fixtures for the dashboard, polling, evidence views and client-switch regression checks. |
 
-Coordinate shared migrations and generated contract changes before merging. The new nullable runs.analysis JSONB column keeps the existing replay compatible.
+Coordinate shared migrations and generated contract changes before merging. The nullable runs.analysis and recommendations.snapshot columns keep the existing replay compatible.

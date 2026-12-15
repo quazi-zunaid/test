@@ -1,4 +1,4 @@
-"""Developer 3 handoff. No event-specific evidence or actual forecast is inferred here."""
+"""Isolated legacy demo-commerce replay. No event-specific evidence or actual forecast is inferred here."""
 
 from datetime import date, timedelta
 

@@ -18,7 +18,7 @@ from sqlalchemy import (
     func,
 )
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB
-from sqlalchemy.orm import DeclarativeBase
+from sqlalchemy.orm import DeclarativeBase, deferred
 
 
 class Base(DeclarativeBase):
@@ -432,6 +432,7 @@ class Recommendation(Base):
     revenue_at_risk = Column(Numeric(18, 2))
     currency = Column(String(3), nullable=False)
     explanation = Column(String, nullable=False)
+    snapshot = deferred(Column(JSONB(none_as_null=True)))
     evidence = Column(JSONB(none_as_null=True), nullable=False)
     __table_args__ = (
         CheckConstraint("baseline_qty >= 0"),

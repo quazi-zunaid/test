@@ -3,14 +3,14 @@ import logging
 from datetime import UTC, datetime
 from time import perf_counter
 
-from sqlalchemy import select
-
 from app import models as m
 from app import schemas as s
 from app.config import settings
 from app.db import Session
 from app.integrations import llm
+from sqlalchemy import select
 
+from .computed import ComputedPipeline
 from .pipeline import Focus, Pipeline, Step
 
 # The catalog snapshot is always taken first. Seven bounded agent turns remain,
@@ -24,7 +24,12 @@ STAGES = [
         40,
         "Map eligible events. Prioritize one verified eventId or use null for all.",
     ),
-    ("get_sales_evidence", "forecast", 50, "Read deterministic mock sales evidence"),
+    (
+        "get_sales_evidence",
+        "forecast",
+        50,
+        "Measure historical sales and event associations",
+    ),
     (
         "forecast_demand",
         "forecast",
@@ -141,6 +146,12 @@ async def execute(work):
             work.report.warnings.append("Final agent acknowledgement unavailable")
 
 
+def worker(context: s.ClientContext, run_id: str):
+    # FastAPI schedules synchronous background tasks in its worker pool.
+    # Keep the session and blocking PostgreSQL operations off the HTTP loop.
+    asyncio.run(run_analysis(context, run_id))
+
+
 async def run_analysis(context: s.ClientContext, run_id: str) -> s.Run:
     with Session() as db:
         run = db.scalar(
@@ -150,7 +161,14 @@ async def run_analysis(context: s.ClientContext, run_id: str) -> s.Run:
             return status(run)
         if not run or not run.analysis or run.status != "queued":
             raise ValueError("No eligible queued run")
-        work = Pipeline(context, run, db)
+        pipeline = (
+            Pipeline
+            if run.analysis.get("mockAnalytics", True)
+            and context.id == "demo-commerce"
+            and db.get(m.Integration, context.id).config.get("_replay")
+            else ComputedPipeline
+        )
+        work = pipeline(context, run, db)
         run.status = "running"
         run.started_at = datetime.now(UTC)
         save(work)

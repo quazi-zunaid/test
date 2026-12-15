@@ -651,6 +651,34 @@ export interface components {
              * @default true
              */
             mockAnalytics: boolean;
+            /** Commercemode */
+            commerceMode?: ("kibo" | "synthetic") | null;
+            /** Mappingmode */
+            mappingMode?: ("fixture" | "live") | null;
+            /**
+             * Calculationmode
+             * @default fixture
+             * @enum {string}
+             */
+            calculationMode: "fixture" | "computed";
+            /** Modelversion */
+            modelVersion?: string | null;
+            /** Quality */
+            quality?: {
+                [key: string]: unknown;
+            };
+            /** Policy */
+            policy?: {
+                [key: string]: unknown;
+            };
+            /** Evaluation */
+            evaluation?: {
+                [key: string]: unknown;
+            };
+            /** Associations */
+            associations?: {
+                [key: string]: components["schemas"]["Association"][];
+            };
             /** Warnings */
             warnings?: string[];
             /** Steps */
@@ -660,6 +688,28 @@ export interface components {
             /** Mappings */
             mappings?: components["schemas"]["EventProduct"][];
             summary?: components["schemas"]["Summary"] | null;
+        };
+        /** Association */
+        Association: {
+            /** Eventid */
+            eventId: string;
+            /** Name */
+            name: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "hypothesis" | "supported" | "unsupported" | "insufficient";
+            /** Samples */
+            samples: components["schemas"]["Sample"][];
+            /** Usable */
+            usable: number;
+            /** Median */
+            median: number | null;
+            /** Variability */
+            variability: number | null;
+            /** Factor */
+            factor: number;
         };
         /** Business */
         Business: {
@@ -679,6 +729,14 @@ export interface components {
             forecastHorizonDays: number;
             /** Defaultsupplierleadtimedays */
             defaultSupplierLeadTimeDays?: number | null;
+            /** Safetystockpct */
+            safetyStockPct?: number | null;
+            /** Procurementbufferdays */
+            procurementBufferDays?: number | null;
+            /** Ordermultiple */
+            orderMultiple?: number | null;
+            /** Inventoryfreshnessdays */
+            inventoryFreshnessDays?: number | null;
             /** Safetystockpolicy */
             safetyStockPolicy?: ("fixed" | "days" | "manual") | null;
             /**
@@ -887,6 +945,18 @@ export interface components {
         ErrorEnvelope: {
             error: components["schemas"]["Error"];
         };
+        /** Evaluation */
+        Evaluation: {
+            /** Selectionfolds */
+            selectionFolds?: number | null;
+            /** Holdoutfolds */
+            holdoutFolds?: number | null;
+            /** Holdoutstart */
+            holdoutStart?: string | null;
+            naive?: components["schemas"]["app__schemas__Metrics"] | null;
+            baseline?: components["schemas"]["app__schemas__Metrics"] | null;
+            adjusted?: components["schemas"]["app__schemas__Metrics"] | null;
+        };
         /** Event */
         Event: {
             /** Startdate */
@@ -999,6 +1069,18 @@ export interface components {
             date: string;
             /** Quantity */
             quantity: number;
+            /** Baseline */
+            baseline?: number | null;
+            /** Increment */
+            increment?: number | null;
+            /** Factor */
+            factor?: number | null;
+            /** Eventids */
+            eventIds?: string[];
+            /** Lower */
+            lower?: number | null;
+            /** Upper */
+            upper?: number | null;
         };
         /** Health */
         Health: {
@@ -1132,6 +1214,12 @@ export interface components {
         };
         /** KPIs */
         KPIs: {
+            /** Forecastedskus */
+            forecastedSkus?: number | null;
+            /** Criticalshortages */
+            criticalShortages?: number | null;
+            /** Unknownexposures */
+            unknownExposures?: number | null;
             /** Upcomingevents */
             upcomingEvents: number;
             /** Atriskskus */
@@ -1180,24 +1268,37 @@ export interface components {
             /** Items */
             items: components["schemas"]["Member"][];
         };
-        /** Metrics */
-        Metrics: {
-            /** Totalclients */
-            totalClients: number;
-            /** Activeclients */
-            activeClients: number;
-            /** Connectedintegrations */
-            connectedIntegrations: number;
-            /** Unconfiguredintegrations */
-            unconfiguredIntegrations: number;
-            /** Failedintegrations */
-            failedIntegrations: number;
-            /** Analysisruns */
-            analysisRuns: number;
-            /** Successfulruns */
-            successfulRuns: number;
-            /** Failedruns */
-            failedRuns: number;
+        /** ModelResult */
+        ModelResult: {
+            /** Model */
+            model: string | null;
+            /** Version */
+            version: string;
+            /** Trainingstart */
+            trainingStart: string | null;
+            /**
+             * Trainingendexclusive
+             * Format: date
+             */
+            trainingEndExclusive: string;
+            /** Days */
+            days: number;
+            /** Salesdays */
+            salesDays: number;
+            /** Units */
+            units: number;
+            /**
+             * Confidence
+             * @enum {string}
+             */
+            confidence: "high" | "medium" | "low" | "unknown";
+            /** Reason */
+            reason: string | null;
+            evaluation: components["schemas"]["Evaluation"];
+            /** Baselinetotal */
+            baselineTotal?: number | null;
+            /** Adjustedtotal */
+            adjustedTotal?: number | null;
         };
         /** Occurrence */
         Occurrence: {
@@ -1373,6 +1474,14 @@ export interface components {
             forecastHorizonDays?: number | null;
             /** Defaultsupplierleadtimedays */
             defaultSupplierLeadTimeDays?: number | null;
+            /** Safetystockpct */
+            safetyStockPct?: number | null;
+            /** Procurementbufferdays */
+            procurementBufferDays?: number | null;
+            /** Ordermultiple */
+            orderMultiple?: number | null;
+            /** Inventoryfreshnessdays */
+            inventoryFreshnessDays?: number | null;
             /** Safetystockpolicy */
             safetyStockPolicy?: ("fixed" | "days" | "manual") | null;
             /** Analysisfrequency */
@@ -1406,6 +1515,40 @@ export interface components {
             unitOfMeasure: string;
             /** Updatedat */
             updatedAt: string | null;
+        };
+        /** Projection */
+        Projection: {
+            /** Locations */
+            locations: components["schemas"]["Inventory"][];
+            /** Leaddays */
+            leadDays: number | null;
+            /**
+             * Leadsource
+             * @enum {string}
+             */
+            leadSource: "confirmed" | "assumption" | "unknown";
+            /** Warnings */
+            warnings: string[];
+            /** Firststockout */
+            firstStockout: string | null;
+            /** Firstbreach */
+            firstBreach: string | null;
+            /** Unmet */
+            unmet: number | null;
+            /** Closing */
+            closing: number | null;
+            /** Urgent */
+            urgent: boolean;
+            /** Earliestarrival */
+            earliestArrival: string | null;
+            /** Unavoidable */
+            unavoidable: number | null;
+            /** Windowstart */
+            windowStart?: string | null;
+            /** Windowend */
+            windowEnd?: string | null;
+            /** Windowdays */
+            windowDays?: number | null;
         };
         /** Provision */
         Provision: {
@@ -1487,6 +1630,10 @@ export interface components {
         };
         /** RecommendationDetail */
         RecommendationDetail: {
+            method?: components["schemas"]["ModelResult"] | null;
+            projection?: components["schemas"]["Projection"] | null;
+            /** Associations */
+            associations?: components["schemas"]["Association"][];
             recommendation: components["schemas"]["Recommendation"];
             /** History */
             history: components["schemas"]["HistoryPoint"][];
@@ -1502,7 +1649,7 @@ export interface components {
             /** Sku */
             sku: string;
             /** Eventid */
-            eventId: string;
+            eventId: string | null;
         };
         /** Registry */
         Registry: {
@@ -1602,6 +1749,26 @@ export interface components {
              */
             asOf: string;
         };
+        /** Sample */
+        Sample: {
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Baseline */
+            baseline: number;
+            /** Observed */
+            observed: number;
+            /** Increment */
+            increment: number;
+            /** Ratio */
+            ratio: number | null;
+            /** Days */
+            days: number;
+            /** Percent */
+            percent: number | null;
+        };
         /** Save */
         Save: {
             /**
@@ -1682,6 +1849,12 @@ export interface components {
             date: string;
             /** Projectedavailableqty */
             projectedAvailableQty: number;
+            /** Demand */
+            demand?: number | null;
+            /** Receipts */
+            receipts?: number | null;
+            /** Unmet */
+            unmet?: number | null;
         };
         /** Success */
         Success: {
@@ -1860,6 +2033,46 @@ export interface components {
             checks: components["schemas"]["Check"][];
             /** Canactivate */
             canActivate: boolean;
+        };
+        /** Metrics */
+        app__api__admin__Metrics: {
+            /** Totalclients */
+            totalClients: number;
+            /** Activeclients */
+            activeClients: number;
+            /** Connectedintegrations */
+            connectedIntegrations: number;
+            /** Unconfiguredintegrations */
+            unconfiguredIntegrations: number;
+            /** Failedintegrations */
+            failedIntegrations: number;
+            /** Analysisruns */
+            analysisRuns: number;
+            /** Successfulruns */
+            successfulRuns: number;
+            /** Failedruns */
+            failedRuns: number;
+        };
+        /** Metrics */
+        app__schemas__Metrics: {
+            /** Days */
+            days: number;
+            /** Observed */
+            observed: number;
+            /** Mae */
+            mae: number;
+            /** Rmse */
+            rmse: number;
+            /** Wape */
+            wape: number | null;
+            /** Bias */
+            bias: number;
+            /** Squared */
+            squared: number;
+            /** Signed */
+            signed: number;
+            /** Absolute */
+            absolute: number;
         };
     };
     responses: never;
@@ -2508,7 +2721,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Metrics"];
+                    "application/json": components["schemas"]["app__api__admin__Metrics"];
                 };
             };
             /** @description Bad Request */

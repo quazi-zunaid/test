@@ -114,7 +114,8 @@ export function Assistant({ runId }: { runId?: string }) {
                       ? "Fixture replay"
                       : d.report?.mockAnalytics
                         ? "Mock analytics"
-                        : metadata.data?.sourceMode
+                        : (d.report?.calculationMode ??
+                          metadata.data?.sourceMode)
                   }
                 />
               </div>
@@ -179,11 +180,15 @@ export function Assistant({ runId }: { runId?: string }) {
                           >
                             {ref.sku} ↗
                           </Link>
-                          <Link href={base + "/events" + runQuery(reply.runId)}>
-                            {d.events.find((e) => e.id === ref.eventId)?.name ||
-                              ref.eventId}{" "}
-                            ↗
-                          </Link>
+                          {ref.eventId && (
+                            <Link
+                              href={base + "/events" + runQuery(reply.runId)}
+                            >
+                              {d.events.find((e) => e.id === ref.eventId)
+                                ?.name || ref.eventId}{" "}
+                              ↗
+                            </Link>
+                          )}
                         </div>
                       ))}
                       {reply.toolCalls.length > 0 && (

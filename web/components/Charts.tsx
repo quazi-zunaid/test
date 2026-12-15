@@ -123,7 +123,7 @@ export function Demand({ row }: { row: S["Recommendation"] }) {
 export function Series({ detail }: { detail: S["RecommendationDetail"] }) {
   const data = [
     ...detail.history.map((d) => ({ date: d.date, actual: d.netQty })),
-    ...detail.forecast.map((d) => ({ date: d.date, forecast: d.quantity })),
+    ...detail.forecast.map((d) => ({ ...d, forecast: d.quantity })),
   ].sort((a, b) => a.date.localeCompare(b.date));
   if (!data.length)
     return (
@@ -141,12 +141,37 @@ export function Series({ detail }: { detail: S["RecommendationDetail"] }) {
         <Tooltip />
         <Legend />
         <Line
+          dot={false}
+          isAnimationActive={false}
           dataKey="actual"
           name="Historical sales"
           stroke="#129886"
           strokeWidth={2}
         />
         <Line
+          dataKey="lower"
+          name="Empirical low"
+          stroke="#9da8bb"
+          dot={false}
+          isAnimationActive={false}
+        />
+        <Line
+          dataKey="upper"
+          name="Empirical high"
+          stroke="#9da8bb"
+          dot={false}
+          isAnimationActive={false}
+        />
+        <Line
+          dataKey="baseline"
+          name="Baseline"
+          stroke="#d97706"
+          dot={false}
+          isAnimationActive={false}
+        />
+        <Line
+          dot={false}
+          isAnimationActive={false}
           dataKey="forecast"
           name="Forecast"
           stroke="#5047de"

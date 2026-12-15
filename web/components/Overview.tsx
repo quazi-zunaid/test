@@ -74,6 +74,20 @@ export function Overview({ data: d }: { data: Data }) {
           Partial or stale data. Check analysis history for warnings.
         </div>
       )}
+      {d.report?.calculationMode === "computed" && (
+        <p className="note">
+          Computed on {d.report.commerceMode} commerce /{" "}
+          {d.report.discoveryMode === "fixture" ? "offline" : "live"} events /{" "}
+          {d.report.modelVersion}. {num(dash?.coverage.orders)} orders,{" "}
+          {num(k?.forecastedSkus)} forecasted SKUs. Synced {date(i?.lastSyncAt)}
+          .{" "}
+          {!!k?.unknownExposures && (
+            <>
+              Gross exposure excludes {k.unknownExposures} unavailable values.
+            </>
+          )}
+        </p>
+      )}
       <div className="metrics">
         <Metric
           title="Total products"
@@ -93,7 +107,7 @@ export function Overview({ data: d }: { data: Data }) {
           value={num(k?.atRiskSkus)}
         />
         <Metric
-          title="Revenue at risk"
+          title="Estimated gross exposure"
           icon={<CircleDollarSign />}
           tone="orange"
           value={money(k?.revenueAtRisk, k?.currency)}
@@ -113,7 +127,7 @@ export function Overview({ data: d }: { data: Data }) {
                   ? "Fixture replay"
                   : d.report?.mockAnalytics
                     ? "Mock analytics"
-                    : dash?.sourceMode
+                    : (d.report?.calculationMode ?? dash?.sourceMode)
               }
             />
           </div>
@@ -149,7 +163,7 @@ export function Overview({ data: d }: { data: Data }) {
           {r ? (
             <>
               <p className="fine">
-                {r.productName} · Units per event window ·{" "}
+                {r.productName} · Demand window units ·{" "}
                 {r.evidence.uplift != null
                   ? r.evidence.uplift + "× uplift"
                   : "Uplift unavailable"}
@@ -169,9 +183,10 @@ export function Overview({ data: d }: { data: Data }) {
             </span>
             <strong>
               {k
-                ? d.rows.filter(
+                ? (k.criticalShortages ??
+                  d.rows.filter(
                     (x) => x.risk === "critical" && (x.shortageQty ?? 0) > 0,
-                  ).length
+                  ).length)
                 : "—"}
             </strong>
           </div>

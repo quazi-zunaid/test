@@ -778,7 +778,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Metrics"
+                  "$ref": "#/components/schemas/app__api__admin__Metrics"
                 }
               }
             }
@@ -6032,6 +6032,81 @@
             "title": "Mockanalytics",
             "default": true
           },
+          "commerceMode": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "kibo",
+                  "synthetic"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Commercemode"
+          },
+          "mappingMode": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "fixture",
+                  "live"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mappingmode"
+          },
+          "calculationMode": {
+            "type": "string",
+            "enum": [
+              "fixture",
+              "computed"
+            ],
+            "title": "Calculationmode",
+            "default": "fixture"
+          },
+          "modelVersion": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Modelversion"
+          },
+          "quality": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Quality"
+          },
+          "policy": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Policy"
+          },
+          "evaluation": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Evaluation"
+          },
+          "associations": {
+            "additionalProperties": {
+              "items": {
+                "$ref": "#/components/schemas/Association"
+              },
+              "type": "array"
+            },
+            "type": "object",
+            "title": "Associations"
+          },
           "warnings": {
             "items": {
               "type": "string"
@@ -6079,6 +6154,84 @@
           "discoveryMode"
         ],
         "title": "Analysis"
+      },
+      "Association": {
+        "properties": {
+          "eventId": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\S",
+            "title": "Eventid"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "hypothesis",
+              "supported",
+              "unsupported",
+              "insufficient"
+            ],
+            "title": "Status"
+          },
+          "samples": {
+            "items": {
+              "$ref": "#/components/schemas/Sample"
+            },
+            "type": "array",
+            "title": "Samples"
+          },
+          "usable": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Usable"
+          },
+          "median": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Median"
+          },
+          "variability": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Variability"
+          },
+          "factor": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Factor"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "eventId",
+          "name",
+          "status",
+          "samples",
+          "usable",
+          "median",
+          "variability",
+          "factor"
+        ],
+        "title": "Association"
       },
       "Business": {
         "properties": {
@@ -6154,6 +6307,58 @@
               }
             ],
             "title": "Defaultsupplierleadtimedays"
+          },
+          "safetyStockPct": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 100.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Safetystockpct"
+          },
+          "procurementBufferDays": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 90.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Procurementbufferdays"
+          },
+          "orderMultiple": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 10000.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ordermultiple"
+          },
+          "inventoryFreshnessDays": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 365.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Inventoryfreshnessdays"
           },
           "safetyStockPolicy": {
             "anyOf": [
@@ -6850,6 +7055,79 @@
         ],
         "title": "ErrorEnvelope"
       },
+      "Evaluation": {
+        "properties": {
+          "selectionFolds": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Selectionfolds"
+          },
+          "holdoutFolds": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Holdoutfolds"
+          },
+          "holdoutStart": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Holdoutstart"
+          },
+          "naive": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/app__schemas__Metrics"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "baseline": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/app__schemas__Metrics"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "adjusted": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/app__schemas__Metrics"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "Evaluation"
+      },
       "Event": {
         "properties": {
           "startDate": {
@@ -7201,9 +7479,78 @@
             "title": "Date"
           },
           "quantity": {
-            "type": "integer",
+            "type": "number",
             "minimum": 0.0,
             "title": "Quantity"
+          },
+          "baseline": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Baseline"
+          },
+          "increment": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Increment"
+          },
+          "factor": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Factor"
+          },
+          "eventIds": {
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "\\S"
+            },
+            "type": "array",
+            "title": "Eventids"
+          },
+          "lower": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lower"
+          },
+          "upper": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Upper"
           }
         },
         "additionalProperties": false,
@@ -7662,6 +8009,42 @@
       },
       "KPIs": {
         "properties": {
+          "forecastedSkus": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Forecastedskus"
+          },
+          "criticalShortages": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Criticalshortages"
+          },
+          "unknownExposures": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unknownexposures"
+          },
           "upcomingEvents": {
             "type": "integer",
             "minimum": 0.0,
@@ -7795,54 +8178,119 @@
         ],
         "title": "Members"
       },
-      "Metrics": {
+      "ModelResult": {
         "properties": {
-          "totalClients": {
-            "type": "integer",
-            "title": "Totalclients"
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
           },
-          "activeClients": {
-            "type": "integer",
-            "title": "Activeclients"
+          "version": {
+            "type": "string",
+            "title": "Version"
           },
-          "connectedIntegrations": {
-            "type": "integer",
-            "title": "Connectedintegrations"
+          "trainingStart": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trainingstart"
           },
-          "unconfiguredIntegrations": {
-            "type": "integer",
-            "title": "Unconfiguredintegrations"
+          "trainingEndExclusive": {
+            "type": "string",
+            "format": "date",
+            "title": "Trainingendexclusive"
           },
-          "failedIntegrations": {
+          "days": {
             "type": "integer",
-            "title": "Failedintegrations"
+            "minimum": 0.0,
+            "title": "Days"
           },
-          "analysisRuns": {
+          "salesDays": {
             "type": "integer",
-            "title": "Analysisruns"
+            "minimum": 0.0,
+            "title": "Salesdays"
           },
-          "successfulRuns": {
-            "type": "integer",
-            "title": "Successfulruns"
+          "units": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Units"
           },
-          "failedRuns": {
-            "type": "integer",
-            "title": "Failedruns"
+          "confidence": {
+            "type": "string",
+            "enum": [
+              "high",
+              "medium",
+              "low",
+              "unknown"
+            ],
+            "title": "Confidence"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "evaluation": {
+            "$ref": "#/components/schemas/Evaluation"
+          },
+          "baselineTotal": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Baselinetotal"
+          },
+          "adjustedTotal": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Adjustedtotal"
           }
         },
         "additionalProperties": false,
         "type": "object",
         "required": [
-          "totalClients",
-          "activeClients",
-          "connectedIntegrations",
-          "unconfiguredIntegrations",
-          "failedIntegrations",
-          "analysisRuns",
-          "successfulRuns",
-          "failedRuns"
+          "model",
+          "version",
+          "trainingStart",
+          "trainingEndExclusive",
+          "days",
+          "salesDays",
+          "units",
+          "confidence",
+          "reason",
+          "evaluation"
         ],
-        "title": "Metrics"
+        "title": "ModelResult"
       },
       "Occurrence": {
         "properties": {
@@ -8469,6 +8917,58 @@
             ],
             "title": "Defaultsupplierleadtimedays"
           },
+          "safetyStockPct": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 100.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Safetystockpct"
+          },
+          "procurementBufferDays": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 90.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Procurementbufferdays"
+          },
+          "orderMultiple": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 10000.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ordermultiple"
+          },
+          "inventoryFreshnessDays": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 365.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Inventoryfreshnessdays"
+          },
           "safetyStockPolicy": {
             "anyOf": [
               {
@@ -8633,6 +9133,173 @@
           "updatedAt"
         ],
         "title": "Product"
+      },
+      "Projection": {
+        "properties": {
+          "locations": {
+            "items": {
+              "$ref": "#/components/schemas/Inventory"
+            },
+            "type": "array",
+            "title": "Locations"
+          },
+          "leadDays": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Leaddays"
+          },
+          "leadSource": {
+            "type": "string",
+            "enum": [
+              "confirmed",
+              "assumption",
+              "unknown"
+            ],
+            "title": "Leadsource"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Warnings"
+          },
+          "firstStockout": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Firststockout"
+          },
+          "firstBreach": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Firstbreach"
+          },
+          "unmet": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unmet"
+          },
+          "closing": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Closing"
+          },
+          "urgent": {
+            "type": "boolean",
+            "title": "Urgent"
+          },
+          "earliestArrival": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Earliestarrival"
+          },
+          "unavoidable": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unavoidable"
+          },
+          "windowStart": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Windowstart"
+          },
+          "windowEnd": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Windowend"
+          },
+          "windowDays": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Windowdays"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "locations",
+          "leadDays",
+          "leadSource",
+          "warnings",
+          "firstStockout",
+          "firstBreach",
+          "unmet",
+          "closing",
+          "urgent",
+          "earliestArrival",
+          "unavoidable"
+        ],
+        "title": "Projection"
       },
       "Provision": {
         "properties": {
@@ -8914,6 +9581,33 @@
       },
       "RecommendationDetail": {
         "properties": {
+          "method": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ModelResult"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "projection": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Projection"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "associations": {
+            "items": {
+              "$ref": "#/components/schemas/Association"
+            },
+            "type": "array",
+            "title": "Associations"
+          },
           "recommendation": {
             "$ref": "#/components/schemas/Recommendation"
           },
@@ -8964,9 +9658,16 @@
             "title": "Sku"
           },
           "eventId": {
-            "type": "string",
-            "minLength": 1,
-            "pattern": "\\S",
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "\\S"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Eventid"
           }
         },
@@ -9254,6 +9955,69 @@
         ],
         "title": "RunSummary"
       },
+      "Sample": {
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date",
+            "title": "Date"
+          },
+          "baseline": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Baseline"
+          },
+          "observed": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Observed"
+          },
+          "increment": {
+            "type": "number",
+            "title": "Increment"
+          },
+          "ratio": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ratio"
+          },
+          "days": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Days"
+          },
+          "percent": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Percent"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "date",
+          "baseline",
+          "observed",
+          "increment",
+          "ratio",
+          "days",
+          "percent"
+        ],
+        "title": "Sample"
+      },
       "Save": {
         "properties": {
           "adapterType": {
@@ -9479,8 +10243,44 @@
             "title": "Date"
           },
           "projectedAvailableQty": {
-            "type": "integer",
+            "type": "number",
             "title": "Projectedavailableqty"
+          },
+          "demand": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Demand"
+          },
+          "receipts": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Receipts"
+          },
+          "unmet": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unmet"
           }
         },
         "additionalProperties": false,
@@ -9960,6 +10760,123 @@
           "canActivate"
         ],
         "title": "Validation"
+      },
+      "app__api__admin__Metrics": {
+        "properties": {
+          "totalClients": {
+            "type": "integer",
+            "title": "Totalclients"
+          },
+          "activeClients": {
+            "type": "integer",
+            "title": "Activeclients"
+          },
+          "connectedIntegrations": {
+            "type": "integer",
+            "title": "Connectedintegrations"
+          },
+          "unconfiguredIntegrations": {
+            "type": "integer",
+            "title": "Unconfiguredintegrations"
+          },
+          "failedIntegrations": {
+            "type": "integer",
+            "title": "Failedintegrations"
+          },
+          "analysisRuns": {
+            "type": "integer",
+            "title": "Analysisruns"
+          },
+          "successfulRuns": {
+            "type": "integer",
+            "title": "Successfulruns"
+          },
+          "failedRuns": {
+            "type": "integer",
+            "title": "Failedruns"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "totalClients",
+          "activeClients",
+          "connectedIntegrations",
+          "unconfiguredIntegrations",
+          "failedIntegrations",
+          "analysisRuns",
+          "successfulRuns",
+          "failedRuns"
+        ],
+        "title": "Metrics"
+      },
+      "app__schemas__Metrics": {
+        "properties": {
+          "days": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Days"
+          },
+          "observed": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Observed"
+          },
+          "mae": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Mae"
+          },
+          "rmse": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Rmse"
+          },
+          "wape": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Wape"
+          },
+          "bias": {
+            "type": "number",
+            "title": "Bias"
+          },
+          "squared": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Squared"
+          },
+          "signed": {
+            "type": "number",
+            "title": "Signed"
+          },
+          "absolute": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Absolute"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "days",
+          "observed",
+          "mae",
+          "rmse",
+          "wape",
+          "bias",
+          "squared",
+          "signed",
+          "absolute"
+        ],
+        "title": "Metrics"
       }
     },
     "securitySchemes": {

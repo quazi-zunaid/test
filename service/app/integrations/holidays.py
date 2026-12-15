@@ -3,10 +3,9 @@ import re
 from datetime import UTC, date, datetime, timedelta
 
 import httpx
-from pydantic import BaseModel, Field, StrictBool
-
 from app.config import settings
 from app.schemas import ClientContext, Date, Event, Occurrence, Source
+from pydantic import BaseModel, Field, StrictBool
 
 from .events import build, family, window
 from .llm import ProviderError
@@ -26,7 +25,33 @@ async def discover_holidays(
 ) -> list[Event]:
     until = window(as_of, horizon)
     if settings.app_mode == "fixture":
-        return []
+        # Curated offline calendar, independent of the commerce generator.
+        day = date(2027, 3, 22)
+        if context.region.split("-")[0] != "IN" or not as_of <= day < until:
+            return []
+        url = "https://www.timeanddate.com/holidays/india/holi"
+        prior = [date(2024, 3, 25), date(2025, 3, 14), date(2026, 3, 4)]
+        event = build(
+            context,
+            "Holi",
+            "festival",
+            day,
+            day,
+            [
+                Source(
+                    url=url,
+                    title="Holi in India (offline calendar)",
+                    retrieved_at=datetime(2026, 12, 15, tzinfo=UTC),
+                )
+            ],
+            [
+                Occurrence(start_date=d, end_date=d, source_url=url)
+                for d in prior
+                if d < as_of
+            ],
+            True,
+        )
+        return [event.model_copy(update={"source_mode": "fixture"})]
     region = context.region
     if not re.fullmatch("[A-Z]{2}(-[A-Z0-9]{1,4})?", region):
         raise ProviderError("Unsupported region")

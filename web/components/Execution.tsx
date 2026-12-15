@@ -137,6 +137,30 @@ function resultText(value: S["Step"]["result"]) {
     "events",
     "matches",
     "mock",
+    "quality",
+    "coverageDays",
+    "eligibleOrders",
+    "totalOrders",
+    "unknownTestFlags",
+    "unknownNetQuantities",
+    "observations",
+    "supported",
+    "insufficientSkus",
+    "version",
+    "holdout",
+    "baseline",
+    "adjusted",
+    "naive",
+    "mae",
+    "rmse",
+    "wape",
+    "bias",
+    "forecasted",
+    "critical",
+    "unknown",
+    "policy",
+    "safetyPct",
+    "protection",
     "rows",
     "recommendations",
     "actions",
@@ -304,7 +328,18 @@ export function Execution({ runId }: { runId: string }) {
             {snapshot && (
               <>
                 <Badge value={snapshot.discoveryMode + " discovery"} />
-                {snapshot.mockAnalytics && <Badge value="Mock analytics" />}
+                {snapshot.mockAnalytics ? (
+                  <Badge value="Mock analytics" />
+                ) : (
+                  <Badge
+                    value={
+                      "Computed / " +
+                      snapshot.commerceMode +
+                      " / " +
+                      snapshot.modelVersion
+                    }
+                  />
+                )}
               </>
             )}
           </div>
@@ -312,6 +347,20 @@ export function Execution({ runId }: { runId: string }) {
             As of {date(r.asOf)} · {r.trigger}
           </small>
         </div>
+        {snapshot?.quality?.coverageDays != null && (
+          <p className="note">
+            {String(snapshot.quality.eligibleOrders)} eligible of{" "}
+            {String(snapshot.quality.totalOrders)} orders /{" "}
+            {String(snapshot.quality.coverageDays)} covered days. Unknown test
+            flags {String(snapshot.quality.unknownTestFlags)}, unknown
+            quantities {String(snapshot.quality.unknownNetQuantities)}.{" "}
+            Insufficient history{" "}
+            {String(snapshot.quality.insufficientSkus ?? "pending")},
+            unavailable stock{" "}
+            {String(snapshot.quality.unknownInventorySkus ?? "pending")}.{" "}
+            {String(snapshot.quality.availability)}
+          </p>
+        )}
         {r.error && (
           <div className="issue" role="alert">
             {r.error.message}
@@ -334,7 +383,7 @@ export function Execution({ runId }: { runId: string }) {
                   ? "This run replays the saved fixture. No live tool sequence was recorded."
                   : "No consolidated summary available yet.")}
             </p>
-            {snapshot?.summary?.actions.map((a) => (
+            {snapshot?.summary?.actions.slice(0, 10).map((a) => (
               <p className="note my-3" key={a.recommendationId}>
                 {a.reason}
               </p>

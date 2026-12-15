@@ -2,10 +2,6 @@ import asyncio
 from datetime import UTC, datetime, timedelta
 from typing import Literal
 
-from fastapi import APIRouter
-from pydantic import Field, SecretStr
-from sqlalchemy import select
-
 from app import models as m
 from app import schemas as s
 from app.adapters.base import NotConfigured
@@ -13,6 +9,9 @@ from app.adapters.factory import get_adapter
 from app.adapters.registry import Descriptor, Registry, catalog, configure, descriptor
 from app.config import settings
 from app.dependencies import DB, MemberContext, require
+from fastapi import APIRouter
+from pydantic import Field, SecretStr
+from sqlalchemy import select
 
 from .admin import Region, Timezone, commit
 from .auth import Actor, fail, limit
@@ -331,6 +330,10 @@ class Preferences(s.Model):
     history_years: s.Qty | None = Field(None, ge=1, le=3)
     forecast_horizon_days: s.Qty | None = Field(None, ge=1, le=180)
     default_supplier_lead_time_days: s.Qty | None = Field(None, le=365)
+    safety_stock_pct: s.Qty | None = Field(None, le=100)
+    procurement_buffer_days: s.Qty | None = Field(None, le=90)
+    order_multiple: s.Qty | None = Field(None, ge=1, le=10000)
+    inventory_freshness_days: s.Qty | None = Field(None, ge=1, le=365)
     safety_stock_policy: Literal["fixed", "days", "manual"] | None = None
     analysis_frequency: Literal["manual"] | None = None
     event_categories: list[s.EventType] | None = Field(None, max_length=5)
@@ -362,7 +365,7 @@ def preferences(ctx: MemberContext, db: DB) -> Business:
         **values,
         limitations=[
             "Only the primary region is used. Scheduling is manual.",
-            "Synthetic data uses the adapter history length. Lead time, safety policy and event filters do not change mock analytics.",
+            "The percentage reserve uses safetyStockPct. Manual and days policies require review. Default lead time is an assumption. Event filters are informational.",
         ],
     )
 

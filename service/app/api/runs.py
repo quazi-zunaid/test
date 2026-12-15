@@ -2,8 +2,6 @@ from datetime import date, datetime
 from uuid import uuid4
 from zoneinfo import ZoneInfo
 
-from fastapi import APIRouter, BackgroundTasks
-
 from app import models as m
 from app import schemas as s
 from app.config import settings
@@ -20,6 +18,7 @@ from app.dependencies import (
 )
 from app.intelligence import orchestrator
 from app.intelligence.pipeline import Analysis
+from fastapi import APIRouter, BackgroundTasks
 
 router = APIRouter(prefix="/clients/{id}")
 
@@ -33,6 +32,8 @@ def start_run(
         fail(400, "INVALID_AS_OF", "Only fixture replay accepts asOf")
     check_idle(ctx, db)
     run_id = ("simulation-" if offline else "providers-") + uuid4().hex
+    integration = db.get(m.Integration, ctx.id)
+    legacy = ctx.id == "demo-commerce" and bool(integration.config.get("_replay"))
     as_of = (
         (
             body.as_of
@@ -42,10 +43,14 @@ def start_run(
                 )
             )
         )
-        if offline and replay(ctx)
+        if replay(ctx) and (offline or not legacy)
         else datetime.now(ZoneInfo(ctx.timezone)).date()
     )
     report = Analysis(
+        mock_analytics=legacy,
+        commerce_mode=ctx.adapter_type,
+        mapping_mode=settings.app_mode,
+        calculation_mode="fixture" if legacy else "computed",
         run_id=run_id,
         horizon_days=body.horizon_days
         if "horizon_days" in body.model_fields_set
@@ -69,7 +74,7 @@ def start_run(
         )
     )
     db.commit()
-    tasks.add_task(orchestrator.run_analysis, ctx, run_id)
+    tasks.add_task(orchestrator.worker, ctx, run_id)
     return s.RunQueued(run_id=run_id, client_id=ctx.id, status="queued")
 
 

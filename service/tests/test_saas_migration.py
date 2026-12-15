@@ -2,17 +2,16 @@
 
 from uuid import uuid4
 
+from alembic import command
 from alembic.config import Config
 from alembic.script import ScriptDirectory
-from sqlalchemy import text
-
-from alembic import command
 from app.db import engine
+from sqlalchemy import text
 
 
 def test_fresh_and_existing():
     config = Config("alembic.ini")
-    assert ScriptDirectory.from_config(config).get_heads() == ["2fae18cb501a"]
+    assert ScriptDirectory.from_config(config).get_heads() == ["ab38ec0d75fe"]
     with engine.connect() as conn:
         config.attributes["connection"] = conn
         for legacy in (False, True):
@@ -36,7 +35,7 @@ def test_fresh_and_existing():
             command.upgrade(config, "head")
             assert (
                 conn.scalar(text("SELECT version_num FROM alembic_version"))
-                == "2fae18cb501a"
+                == "ab38ec0d75fe"
             )
             if legacy:
                 assert conn.scalar(text("SELECT settings FROM clients")) == {
