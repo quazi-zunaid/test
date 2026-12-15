@@ -4,7 +4,6 @@ from types import SimpleNamespace as NS
 from unittest.mock import AsyncMock
 
 import pytest
-
 from app.config import settings
 from app.integrations import holidays, llm
 from app.integrations import web_search as web
@@ -28,11 +27,11 @@ def live(monkeypatch):
     monkeypatch.setattr(discovery, "_cache", {})
 
 
-def result(rows):
+def result(rows, kind="festival"):
     text = ""
     annotations = []
     for region, name, day, hosts in rows:
-        text += f"{region}|{name}|festival|{day}|{day}|"
+        text += f"{region}|{name}|{kind}|{day}|{day}|"
         for host in hosts:
             annotations.append(
                 NS(
@@ -64,11 +63,14 @@ up = result(
         ("IN", "Uncited", "2027-01-03", []),
         ("IN", "Bad", "2027-01-40", ["a.org"]),
         ("IN", "Later", "2027-05-10", ["a.org"]),
-        ("IN", "Sports", "2027-01-15", ["a.org", "www.a.org"]),
+        ("IN", "Winter Games", "2027-01-15", ["a.org", "www.a.org"]),
     ]
 )
 past = result(
-    [("IN", "Lights", "2026-02-03", ["source.org"]), ("IN", "Lights", "2025-01-20", [])]
+    [
+        ("IN", "Lights", "2026-02-03", ["source.org", "independent.org"]),
+        ("IN", "Lights", "2025-01-20", []),
+    ]
 )
 
 
@@ -82,6 +84,31 @@ def test_grounding(monkeypatch):
         and not two.verified
         and not two.historical_occurrences
     )
+
+
+def test_category_is_not_an_event_name():
+    response = result(
+        [("IN", "Commercial 2027", "2027-03-15", ["a.org", "b.org"])], kind="commercial"
+    )
+    assert not web.extract(response, "IN", today, today + timedelta(days=90))
+
+
+def test_reverse_tour_is_not_a_prior_home_event():
+    away = NS(title="Fixtures", url="https://board.org/india-to-tour-zimbabwe-in-july")
+    home = NS(title="Zimbabwe tour of India", url="https://sports.org/fixtures")
+    assert web.historical_sources("Zimbabwe Tour of India", [away, home]) == [home]
+
+
+def test_uncorroborated_history_cannot_influence_demand(monkeypatch):
+    history = result(
+        [
+            ("IN", "Lights", "2026-02-03", ["source.org", "www.source.org"]),
+            ("US", "Lights", "2025-01-20", ["city.org", "tourism.org"]),
+        ]
+    )
+    monkeypatch.setattr(llm, "request", AsyncMock(side_effect=[up, up, history]))
+    event, _ = asyncio.run(web.discover_events(ctx, today, 90, []))
+    assert event.verified and not event.historical_occurrences
 
 
 def test_empty_annotations(monkeypatch):
