@@ -36,7 +36,7 @@ async def map_products(
         return []
     if settings.app_mode == "fixture":
         if (
-            context.id != "demo-commerce"
+            context.adapter_type != "synthetic"
             or event.id != "evt-demo-1"
             or "LED-001" not in active
         ):

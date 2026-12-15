@@ -15,7 +15,7 @@ def test_live_seed(db, monkeypatch):
     seed(db)
     assert len(list(db.scalars(select(m.Client)))) == 2
     for table in m.Base.metadata.sorted_tables:
-        if table.name != "clients":
+        if table.name not in {"clients", "client_integrations"}:
             assert db.execute(select(table)).first() is None
 
 
@@ -29,7 +29,7 @@ def test_empty_live(client, monkeypatch):
         "recommendations",
     ]:
         assert client.get(base + name).json()["items"] == []
-    assert client.get(base + "integration").json()["status"] == "not_configured"
+    assert client.get(base + "integration").json()["status"] == "unconfigured"
     data = client.get(base + "dashboard").json()
     assert data["kpis"] is data["runId"] is None
     assert data["sourceMode"] == "live"
@@ -47,7 +47,7 @@ def test_scope(client):
         "sync/sync-1",
     ]:
         assert client.get(base + path).status_code == 404
-    assert client.get("/clients/missing/dashboard").status_code == 404
+    assert client.get("/clients/missing/dashboard").status_code == 403
     assert client.post(base + "chat", json=fixture("chat-request")).status_code == 404
     assert client.post(base + "runs", json=fixture("run-request")).status_code == 400
     for path, body in [

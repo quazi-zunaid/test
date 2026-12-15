@@ -1,4 +1,7 @@
+from uuid import uuid4
+
 from sqlalchemy import (
+    UUID,
     Boolean,
     CheckConstraint,
     Column,
@@ -12,6 +15,7 @@ from sqlalchemy import (
     Numeric,
     String,
     UniqueConstraint,
+    func,
 )
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.orm import DeclarativeBase
@@ -38,6 +42,9 @@ class Client(Base):
     region = Column(String, nullable=False)
     timezone = Column(String, nullable=False)
     currency = Column(String(3), nullable=False)
+    status = Column(String, nullable=False, server_default="active")
+    industry = Column(String)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
     settings = Column(JSONB(none_as_null=True), nullable=False)
 
 
@@ -442,3 +449,78 @@ class Recommendation(Base):
         Index("ix_recommendations_client_sku", "client_id", "sku"),
         UniqueConstraint("client_id", "run_id", "id"),
     )
+
+
+def created():
+    return Column(DateTime(timezone=True), nullable=False, server_default=func.now())
+
+
+class User(Base):
+    __tablename__ = "users"
+    id = Column(UUID, primary_key=True, default=uuid4)
+    email = Column(String, unique=True, nullable=False)
+    password_hash = Column(String, nullable=False)
+    platform_role = Column(String)
+    is_active = Column(Boolean, nullable=False, default=True)
+    must_change_password = Column(Boolean, nullable=False, default=False)
+    created_at = created()
+    updated_at = Column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )
+    __table_args__ = (CheckConstraint("platform_role = 'platform_admin'"),)
+
+
+class Membership(Base):
+    __tablename__ = "client_memberships"
+    user_id = Column(UUID, ForeignKey("users.id"), primary_key=True)
+    client_id = Column(String, ForeignKey("clients.id"), primary_key=True)
+    role = Column(String, nullable=False, default="client_admin")
+    __table_args__ = (CheckConstraint("role = 'client_admin'"),)
+
+
+class LoginSession(Base):
+    __tablename__ = "sessions"
+    id = Column(UUID, primary_key=True, default=uuid4)
+    user_id = Column(UUID, ForeignKey("users.id"), nullable=False, index=True)
+    token_hash = Column(String, unique=True, nullable=False)
+    expires_at = Column(DateTime(timezone=True), nullable=False)
+    revoked_at = Column(DateTime(timezone=True))
+    created_at = created()
+
+
+class Integration(Base):
+    __tablename__ = "client_integrations"
+    client_id = Column(String, ForeignKey("clients.id"), primary_key=True)
+    adapter_type = Column(String, nullable=False)
+    config = Column(JSONB, nullable=False, default=dict)
+    encrypted_secrets = Column(JSONB, nullable=False, default=dict)
+    key_version = Column(Integer, nullable=False, default=1)
+    config_revision = Column(Integer, nullable=False, default=0)
+    validated_revision = Column(Integer)
+    synced_revision = Column(Integer)
+    status = Column(String, nullable=False, default="unconfigured")
+    validated_at = Column(DateTime(timezone=True))
+    last_sync_at = Column(DateTime(timezone=True))
+    updated_at = Column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )
+
+
+class ValidationRun(Base):
+    __tablename__ = "integration_validation_runs"
+    id = Column(UUID, primary_key=True, default=uuid4)
+    client_id = Column(String, ForeignKey("clients.id"), nullable=False, index=True)
+    config_revision = Column(Integer, nullable=False)
+    status = Column(String, nullable=False)
+    checks = Column(JSONB, nullable=False)
+    validated_at = created()
+
+
+class AuditEvent(Base):
+    __tablename__ = "audit_events"
+    id = Column(UUID, primary_key=True, default=uuid4)
+    actor_user_id = Column(UUID, ForeignKey("users.id"))
+    client_id = Column(String, ForeignKey("clients.id"))
+    action = Column(String, nullable=False)
+    outcome = Column(String, nullable=False, default="success")
+    created_at = created()

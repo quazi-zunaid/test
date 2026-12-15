@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 
 from app import models as m
 from app import schemas as s
+from app.api.auth import Actor
 from app.config import settings
 from app.db import get_db
 
@@ -25,8 +26,22 @@ def require(item):
     return item
 
 
-def resolve_client(id: str, db: DB) -> s.ClientContext:
-    return s.ClientContext.model_validate(require(db.get(m.Client, id)))
+def resolve_member(id: str, db: DB, user: Actor) -> s.ClientContext:
+    if not any(access.client_id == id for access in user.memberships):
+        fail(403, "FORBIDDEN", "Access denied")
+    client = require(db.get(m.Client, id))
+    if client.status == "disabled":
+        fail(403, "FORBIDDEN", "Access denied")
+    return s.ClientContext.model_validate(client)
+
+
+MemberContext = Annotated[s.ClientContext, Depends(resolve_member)]
+
+
+def resolve_client(ctx: MemberContext, db: DB) -> s.ClientContext:
+    if db.get(m.Client, ctx.id).status != "active":
+        fail(403, "FORBIDDEN", "Finish onboarding first")
+    return ctx
 
 
 Context = Annotated[s.ClientContext, Depends(resolve_client)]
@@ -34,10 +49,8 @@ Context = Annotated[s.ClientContext, Depends(resolve_client)]
 
 def replay(ctx):
     return (
-        (settings.app_mode == "fixture" or settings.synthetic_intelligence_enabled)
-        and ctx.id == "demo-commerce"
-        and ctx.adapter_type == "synthetic"
-    )
+        settings.app_mode == "fixture" or settings.synthetic_intelligence_enabled
+    ) and ctx.adapter_type == "synthetic"
 
 
 def require_replay(ctx):
@@ -72,11 +85,31 @@ def resolve_run(ctx, db, run_id):
     )
 
 
-def check_idle(ctx, db):
+def check_idle(ctx, db, *, sync=False):
     require_replay(ctx)
-    db.scalar(select(m.Client).where(m.Client.id == ctx.id).with_for_update())
+    client = db.get(m.Client, ctx.id, with_for_update=True, populate_existing=True)
+    row = db.get(m.Integration, ctx.id)
+    if (
+        client.status != "active"
+        or not row
+        or row.adapter_type != ctx.adapter_type
+        or row.status != "active"
+        or row.config_revision != row.validated_revision
+    ):
+        fail(409, "NOT_ACTIVE", "Activate this integration first")
+    if not sync and (
+        row.synced_revision != row.config_revision
+        or not db.scalar(
+            select(m.Product.sku).filter_by(client_id=ctx.id, active=True).limit(1)
+        )
+    ):
+        fail(409, "SYNC_REQUIRED", "Synchronize an active catalog first")
     for table in (m.Run, m.SyncJob):
-        if db.scalar(scoped(ctx, table).where(table.status.in_(["queued", "running"]))):
+        if db.scalar(
+            select(table)
+            .filter_by(client_id=ctx.id)
+            .where(table.status.in_(["queued", "running"]))
+        ):
             fail(409, "ACTIVE_JOB", "A run or sync is active")
 
 

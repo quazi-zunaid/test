@@ -1,0 +1,317 @@
+import asyncio
+from datetime import UTC, datetime, timedelta
+from typing import Literal
+
+from fastapi import APIRouter
+from pydantic import Field, SecretStr
+from sqlalchemy import select
+
+from app import models as m
+from app import schemas as s
+from app.adapters.base import NotConfigured
+from app.adapters.factory import get_adapter
+from app.adapters.registry import Descriptor, Registry, catalog, configure, descriptor
+from app.config import settings
+from app.dependencies import DB, MemberContext, require
+
+from .admin import Region, Timezone, commit
+from .auth import Actor, fail, limit
+from .clients import counts
+
+router = APIRouter()
+
+
+class Save(s.Model):
+    adapter_type: s.AdapterType
+    config: dict[str, int | bool | str]
+    secrets: dict[str, SecretStr | None] = Field(default_factory=dict)
+    expected_revision: s.Qty
+
+
+class Integration(s.Integration):
+    status: str
+    adapter_type: str
+    config: dict[str, int | bool | str]
+    secret_configured: dict[str, bool]
+    config_revision: int
+    validated_revision: int | None
+    validated_at: datetime | None
+    synced_revision: int | None
+
+
+@router.get("/adapters")
+def adapters(user: Actor) -> Registry:
+    return Registry(items=[descriptor(k) for k in catalog])
+
+
+@router.get("/adapters/{type}/schema")
+def schema(type: str, user: Actor) -> Descriptor:
+    require(catalog.get(type))
+    return descriptor(type)
+
+
+def locked(db, id):
+    c = require(db.get(m.Client, id, with_for_update=True, populate_existing=True))
+    if c.status == "disabled":
+        fail(403, "FORBIDDEN")
+    for table in (m.Run, m.SyncJob):
+        if db.scalar(
+            select(table.id).where(
+                table.client_id == id, table.status.in_(["queued", "running"])
+            )
+        ):
+            fail(409, "ACTIVE_JOB")
+    return c, require(
+        db.get(m.Integration, id, with_for_update=True, populate_existing=True)
+    )
+
+
+@router.get("/clients/{id}/integration")
+def integration(ctx: MemberContext, db: DB) -> Integration:
+    row = require(db.get(m.Integration, ctx.id))
+    spec = descriptor(row.adapter_type)
+    public = {f.key for f in spec.fields if not f.secret}
+    return Integration(
+        client_id=ctx.id,
+        status=row.status,
+        source_mode="fixture" if row.adapter_type == "synthetic" else "live",
+        counts=counts(ctx, db),
+        last_sync_at=row.last_sync_at,
+        coverage_start=None,
+        coverage_end=None,
+        warnings=[] if spec.available else [spec.reason or "Adapter unavailable"],
+        adapter_type=row.adapter_type,
+        config={k: v for k, v in row.config.items() if k in public},
+        secret_configured={
+            f.key: f.key in row.encrypted_secrets for f in spec.fields if f.secret
+        },
+        config_revision=row.config_revision,
+        validated_revision=row.validated_revision,
+        validated_at=row.validated_at,
+        synced_revision=row.synced_revision,
+    )
+
+
+@router.put("/clients/{id}/integration")
+def save(ctx: MemberContext, db: DB, user: Actor, body: Save) -> Integration:
+    c, row = locked(db, ctx.id)
+    if body.expected_revision != row.config_revision:
+        fail(409, "STALE")
+    switching = row.adapter_type != body.adapter_type
+    if switching and any(
+        db.scalar(select(table.client_id).filter_by(client_id=ctx.id).limit(1))
+        for table in (m.Product, m.Order, m.Inventory, m.Run, m.SyncJob)
+    ):
+        fail(409, "POPULATED")
+    spec = descriptor(body.adapter_type)
+    if not spec.available:
+        fail(422, "UNAVAILABLE")
+    try:
+        encrypted = configure(
+            ctx.id,
+            spec,
+            body.config,
+            body.secrets,
+            {} if switching else row.encrypted_secrets,
+        )
+    except ValueError:
+        fail(422, "INPUT", "Invalid configuration")
+    except NotConfigured:
+        fail(503, "ENCRYPTION", "Credential storage unavailable")
+    row.encrypted_secrets = encrypted
+    row.config = body.config
+    c.adapter_type = row.adapter_type = body.adapter_type
+    c.status = "draft"
+    row.status = "configured"
+    row.config_revision += 1
+    row.last_sync_at = row.synced_revision = None
+    row.validated_at = row.validated_revision = None
+    commit(db, user, ctx.id, "configure")
+    return integration(ctx, db)
+
+
+class Revision(s.Model):
+    config_revision: s.Qty
+
+
+class Check(s.Model):
+    name: str
+    status: Literal["passed", "failed", "not_applicable"]
+    message: str | None = None
+    sample_count: int | None = None
+
+
+class Validation(Revision):
+    client_id: str
+    status: Literal["validated", "failed"]
+    checks: list[Check]
+    can_activate: bool
+
+
+class Activation(Revision):
+    client_id: str
+    status: Literal["active"]
+
+
+def revision(db, ctx, body):
+    c, row = locked(db, ctx.id)
+    if not row.config_revision or body.config_revision != row.config_revision:
+        fail(409, "STALE", "Review the current configuration revision")
+    if not descriptor(row.adapter_type).available:
+        fail(409, "UNAVAILABLE")
+    return c, row
+
+
+async def probe(ctx, row):
+    adapter = get_adapter(ctx, row)
+    if row.adapter_type != "synthetic":
+        raise NotConfigured()
+    checks = [Check(name="authentication", status="not_applicable")]
+    end = datetime.now(UTC)
+    for name, stream in (
+        ("products", adapter.get_products()),
+        ("orders", adapter.get_orders(end - timedelta(days=1096), end)),
+        ("inventory", adapter.get_inventory()),
+    ):
+        try:
+            async with asyncio.timeout(3):
+                item = await anext(stream, None)
+                if item and item.client_id != ctx.id:
+                    raise ValueError
+            checks.append(
+                Check(
+                    name=name,
+                    status="passed",
+                    sample_count=int(item is not None),
+                    message=None
+                    if item
+                    else "Accessible but empty. Check data coverage.",
+                )
+            )
+        except (NotConfigured, RuntimeError, ValueError, OSError, TimeoutError):
+            checks.append(
+                Check(name=name, status="failed", message="Read probe failed")
+            )
+        finally:
+            await stream.aclose()
+    return checks
+
+
+@router.post("/clients/{id}/integration/validate")
+async def validate(
+    ctx: MemberContext, db: DB, user: Actor, body: Revision
+) -> Validation:
+    limit(("validation", ctx.id))
+    c, row = revision(db, ctx, body)
+    try:
+        checks = await probe(ctx, row)
+    except (NotConfigured, RuntimeError, ValueError, OSError, TimeoutError):
+        checks = [
+            Check(
+                name="connection",
+                status="failed",
+                message="Check adapter configuration",
+            )
+        ]
+    passed = {x.name for x in checks if x.status == "passed"}
+    ok = (
+        bool(checks)
+        and all(x.status != "failed" for x in checks)
+        and set(descriptor(row.adapter_type).capabilities) <= passed
+    )
+    status = "validated" if ok else "failed"
+    if not ok or row.status != "active":
+        c.status = "draft"
+        row.status = "validated" if ok else "configured"
+    row.validated_revision = row.config_revision if ok else None
+    row.validated_at = datetime.now(UTC)
+    db.add(
+        m.ValidationRun(
+            client_id=c.id,
+            config_revision=row.config_revision,
+            status=status,
+            checks=[x.model_dump() for x in checks],
+        )
+    )
+    commit(db, user, c.id, "validate_" + status)
+    return Validation(
+        client_id=c.id,
+        status=status,
+        checks=checks,
+        can_activate=ok,
+        config_revision=row.config_revision,
+    )
+
+
+@router.post("/clients/{id}/integration/activate")
+def activate(ctx: MemberContext, db: DB, user: Actor, body: Revision) -> Activation:
+    c, row = revision(db, ctx, body)
+    if row.validated_revision != row.config_revision or row.status not in (
+        "active",
+        "validated",
+    ):
+        fail(409, "VALIDATION_REQUIRED")
+    c.status = row.status = "active"
+    commit(db, user, c.id, "activate")
+    return Activation(
+        client_id=c.id, status="active", config_revision=row.config_revision
+    )
+
+
+class Preferences(s.Model):
+    region: Region | None = None
+    country: str | None = Field(None, pattern="^[A-Z]{2}$")
+    operating_regions: list[Region] | None = Field(None, min_length=1, max_length=25)
+    timezone: Timezone | None = None
+    currency: s.Currency | None = None
+    history_years: s.Qty | None = Field(None, ge=1, le=3)
+    forecast_horizon_days: s.Qty | None = Field(None, ge=1, le=180)
+    default_supplier_lead_time_days: s.Qty | None = Field(None, le=365)
+    safety_stock_policy: Literal["fixed", "days", "manual"] | None = None
+    analysis_frequency: Literal["manual"] | None = None
+    event_categories: list[s.EventType] | None = Field(None, max_length=5)
+
+
+class Business(Preferences):
+    region: Region
+    timezone: Timezone
+    currency: s.Currency
+    forecast_horizon_days: int
+    analysis_frequency: Literal["manual"]
+    limitations: list[str]
+
+
+@router.get("/clients/{id}/settings")
+def preferences(ctx: MemberContext, db: DB) -> Business:
+    c = db.get(m.Client, ctx.id)
+    values = {
+        "country": c.region.split("-")[0],
+        "operating_regions": [c.region],
+        "forecast_horizon_days": settings.forecast_horizon_days,
+        "analysis_frequency": "manual",
+    }
+    values.update(
+        {k: v for k, v in c.settings.items() if k in Preferences.model_fields}
+    )
+    values.update(region=c.region, timezone=c.timezone, currency=c.currency)
+    return Business(
+        **values,
+        limitations=[
+            "Only the primary region is used. Scheduling is manual.",
+            "History length, generator options, lead time, safety policy and event filters do not change mock analytics.",
+        ],
+    )
+
+
+@router.patch("/clients/{id}/settings")
+def update(ctx: MemberContext, db: DB, user: Actor, body: Preferences) -> Business:
+    c, _ = locked(db, ctx.id)
+    values = body.model_dump(by_alias=False, exclude_unset=True)
+    if any(v is None for v in values.values()):
+        fail(422, "INPUT")
+    for key in ("timezone", "currency", "region"):
+        if key in values:
+            setattr(c, key, values.pop(key))
+    c.settings = {**c.settings, **values}
+    commit(db, user, ctx.id, "settings")
+    return preferences(ctx, db)

@@ -42,7 +42,9 @@ def start_run(
         run_id=run_id,
         horizon_days=body.horizon_days
         if "horizon_days" in body.model_fields_set
-        else settings.forecast_horizon_days,
+        else db.get(m.Client, ctx.id).settings.get(
+            "forecast_horizon_days", settings.forecast_horizon_days
+        ),
         discovery_mode=settings.app_mode,
     )
     db.add(

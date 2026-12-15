@@ -11,6 +11,12 @@ ROOT = Path(__file__).resolve().parents[2]
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=ROOT / ".env", extra="ignore")
     database_url: SecretStr = Field()
+    admin_email: str = ""
+    admin_password: SecretStr = SecretStr("")
+    session_secret: SecretStr = SecretStr("")
+    config_encryption_key: SecretStr = SecretStr("")
+    session_ttl_seconds: int = Field(28800, ge=60, le=2592000)
+    app_origin: str = "http://localhost:3000"
     app_mode: Literal["fixture", "live"] = "fixture"
     synthetic_intelligence_enabled: bool = False
     cors_origins: list[str] = ["http://localhost:3000"]
@@ -18,17 +24,6 @@ class Settings(BaseSettings):
     openai_model: str = ""
     openai_search_model: str = ""
     holiday_base_url: str = "https://date.nager.at/api/v3"
-    kibo_base_url: str = ""
-    kibo_auth_url: str = ""
-    kibo_client_id: str = ""
-    kibo_client_secret: SecretStr = SecretStr("")
-    kibo_tenant_id: str = ""
-    kibo_site_id: str = ""
-    kibo_catalog_id: str = ""
-    kibo_master_catalog_id: str = ""
-    kibo_order_path: str = ""
-    kibo_product_path: str = ""
-    kibo_inventory_path: str = ""
     kibo_region: str = "US"
     demo_region: str = "IN"
     forecast_horizon_days: int = Field(90, ge=1, le=180)

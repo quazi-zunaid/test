@@ -26,6 +26,13 @@ def connection():
 def db(connection, monkeypatch):
     monkeypatch.setattr(settings, "app_mode", "fixture")
     monkeypatch.setattr(settings, "synthetic_intelligence_enabled", False)
+    from app.api.auth import attempts
+
+    attempts.clear()
+    monkeypatch.setattr(
+        settings, "session_secret", settings.session_secret.__class__("s" * 40)
+    )
+    monkeypatch.setattr(settings, "app_origin", "http://localhost:3000")
     savepoint = connection.begin_nested()
     with Session(bind=connection, join_transaction_mode="create_savepoint") as db:
         from contextlib import nullcontext
@@ -38,7 +45,7 @@ def db(connection, monkeypatch):
 
 
 @pytest.fixture
-def client(db):
+def browser(db):
     seed(db)
     app.dependency_overrides[get_db] = lambda: db
     try:
@@ -46,3 +53,30 @@ def client(db):
             yield client
     finally:
         app.dependency_overrides.clear()
+
+
+@pytest.fixture
+def client(browser, db):
+    from fastapi import Response
+
+    from app import models as m
+    from app.api.auth import dummy, rotate
+
+    user = m.User(email="tests@example.test", password_hash=dummy)
+    db.add(user)
+    db.flush()
+    for tenant in ("demo-commerce", "kibo-demo"):
+        db.add(m.Membership(user_id=user.id, client_id=tenant))
+    response = Response()
+    rotate(db, user, response)
+    from http.cookies import SimpleCookie
+
+    cookie = SimpleCookie(response.headers["set-cookie"])
+    browser.cookies.set("ss_session", cookie["ss_session"].value)
+    browser.headers.update(
+        {
+            "Origin": settings.app_origin,
+            "X-CSRF-Token": browser.get("/auth/csrf").json()["csrfToken"],
+        }
+    )
+    return browser

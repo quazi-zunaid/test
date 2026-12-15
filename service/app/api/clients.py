@@ -3,18 +3,19 @@ from sqlalchemy import func, select
 
 from app import models as m
 from app import schemas as s
+from app.api.auth import Actor
 from app.dependencies import DB, Context, Paging, check_range, replay, scoped
 
 router = APIRouter()
 
 
-def describe(ctx):
-    ready = replay(ctx)
+def describe(ctx, row):
+    ready = replay(ctx) and row and row.status == "active"
     return s.Client(
         **ctx.model_dump(),
         integration_status="ready" if ready else "not_configured",
-        source_mode="fixture" if ready else "live",
-        last_sync_at=None,
+        source_mode="fixture" if replay(ctx) else "live",
+        last_sync_at=row.last_sync_at if row else None,
     )
 
 
@@ -30,26 +31,15 @@ def counts(ctx, db):
 
 
 @router.get("/clients")
-def clients(db: DB, page: Paging) -> s.Page[s.Client]:
+def clients(db: DB, page: Paging, user: Actor) -> s.Page[s.Client]:
     return page.read(
         db,
-        select(m.Client).order_by(m.Client.id),
-        lambda row: describe(s.ClientContext.model_validate(row)),
-    )
-
-
-@router.get("/clients/{id}/integration")
-def integration(ctx: Context, db: DB) -> s.Integration:
-    client = describe(ctx)
-    return s.Integration(
-        client_id=ctx.id,
-        status=client.integration_status,
-        source_mode=client.source_mode,
-        last_sync_at=None,
-        counts=counts(ctx, db),
-        coverage_start=None,
-        coverage_end=None,
-        warnings=[] if replay(ctx) else ["Integration not configured"],
+        select(m.Client)
+        .where(m.Client.id.in_([a.client_id for a in user.memberships]))
+        .order_by(m.Client.id),
+        lambda row: describe(
+            s.ClientContext.model_validate(row), db.get(m.Integration, row.id)
+        ),
     )
 
 

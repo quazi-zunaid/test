@@ -18,7 +18,7 @@ def total(rows, field):
 @router.get("/dashboard")
 def dashboard(ctx: Context, db: DB) -> s.Dashboard:
     run = resolve_run(ctx, db, None)
-    if run and run.id == "run-1":
+    if run and run.id == "run-1" and ctx.id == fixture("dashboard")["clientId"]:
         return fixture("dashboard")
     kpis = None
     summary = (

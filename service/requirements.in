@@ -12,3 +12,5 @@ openai
 apscheduler>=3,<4
 pytest
 tzdata
+argon2-cffi
+cryptography

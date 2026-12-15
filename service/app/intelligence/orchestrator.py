@@ -50,19 +50,32 @@ def status(row):
 
 
 def save(work):
+    # Disable takes the same lock before marking jobs failed. Neither a pending
+    # stage nor finalization may overwrite cancellation or publish its writes.
+    with work.db.no_autoflush:
+        state = work.db.scalar(
+            select(m.Run.status)
+            .filter_by(client_id=work.ctx.id, id=work.run.id)
+            .with_for_update()
+        )
+    if state == "failed":
+        work.db.rollback()
+        return False
     work.run.analysis = work.report.model_dump(mode="json")
     work.run.trace = [
         step.model_dump(mode="json", include=set(s.Trace.model_fields))
         for step in work.report.steps
     ]
     work.db.commit()
+    return True
 
 
 async def execute(work):
     agent = None
     for name, stage, progress, description in STAGES:
         work.run.stage = stage
-        save(work)
+        if not save(work):
+            raise RuntimeError("Stopped")
         started = perf_counter()
         warnings = len(work.report.warnings)
         args = Focus(eventId=None) if name == "map_event_products" else llm.Empty()
@@ -108,7 +121,8 @@ async def execute(work):
                 result=result,
             )
         )
-        save(work)
+        if not save(work):
+            raise RuntimeError("Stopped")
         if agent:
             agent.respond(result)
         elif name == "get_catalog_summary" and settings.app_mode == "live":
@@ -132,11 +146,12 @@ async def run_analysis(context: s.ClientContext, run_id: str) -> s.Run:
         run = db.scalar(
             select(m.Run).filter_by(client_id=context.id, id=run_id).with_for_update()
         )
+        if run and run.status == "failed":
+            return status(run)
         if (
             not run
             or not run.analysis
             or run.status != "queued"
-            or context.id != "demo-commerce"
             or context.adapter_type != "synthetic"
         ):
             raise ValueError("No eligible queued run")

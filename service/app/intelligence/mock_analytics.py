@@ -26,10 +26,9 @@ class MockAnalytics:
         product = self.product
         if any(line.sku != product.sku for line in order_lines):
             raise ValueError("Mixed SKU history")
-        row = example()
+        row = example().model_copy(update={"client_id": ctx.id})
         if (
-            ctx.id != row.client_id
-            or ctx.adapter_type != "synthetic"
+            ctx.adapter_type != "synthetic"
             or product.client_id != ctx.id
             or event.client_id != ctx.id
             or product.sku != row.sku
@@ -60,9 +59,9 @@ class MockAnalytics:
         event: s.Event,
     ) -> s.Forecast:
         ctx = context
-        row = example()
+        row = example().model_copy(update={"client_id": ctx.id})
         if (
-            ctx.id != row.client_id
+            ctx.adapter_type != "synthetic"
             or evidence.event_id != event.id
             or event.client_id != ctx.id
             or evidence.sku != row.sku
@@ -97,9 +96,9 @@ class MockAnalytics:
         ctx, product, stock = context, self.product, inventory
         if policy != s.Policy() or forecast.sku != product.sku:
             raise ValueError("No mock scenario for this input")
-        row = example()
+        row = example().model_copy(update={"client_id": ctx.id})
         if (
-            ctx.id != row.client_id
+            ctx.adapter_type != "synthetic"
             or product.client_id != ctx.id
             or product.sku != row.sku
             or any(x.client_id != ctx.id or x.sku != product.sku for x in stock)

@@ -1,6 +1,6 @@
 {
   "clientId": "demo-commerce",
-  "status": "ready",
+  "status": "active",
   "sourceMode": "fixture",
   "lastSyncAt": null,
   "counts": {
@@ -10,5 +10,15 @@
   },
   "coverageStart": null,
   "coverageEnd": null,
-  "warnings": []
+  "warnings": [],
+  "adapterType": "synthetic",
+  "config": {
+    "historyYears": 3,
+    "productCount": 1
+  },
+  "configRevision": 1,
+  "validatedRevision": 1,
+  "syncedRevision": 1,
+  "validatedAt": null,
+  "secretConfigured": {}
 }

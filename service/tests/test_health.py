@@ -12,4 +12,4 @@ def test_health(client):
 
 def test_openapi():
     assert app.openapi() == json.loads((ROOT / "contracts/openapi.json").read_text())
-    assert sum(len(methods) for methods in app.openapi()["paths"].values()) == 18
+    assert sum(len(methods) for methods in app.openapi()["paths"].values()) == 41

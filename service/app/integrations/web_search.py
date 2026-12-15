@@ -136,10 +136,10 @@ async def discover_events(
 ) -> list[Event]:
     until = window(as_of, horizon)
     if settings.app_mode == "fixture":
-        if context.id != "demo-commerce" or context.adapter_type != "synthetic":
+        if context.adapter_type != "synthetic":
             return []
         examples = [
-            Event.model_validate(row)
+            Event.model_validate(row | {"clientId": context.id})
             for row in fixture("events")["items"]
             if row["region"] == context.region
         ]

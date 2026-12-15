@@ -9,23 +9,23 @@ from .base import NotConfigured
 
 
 class SyntheticAdapter:
-    def __init__(self, context: ClientContext):
-        if (
-            context.id != "demo-commerce"
-            or context.adapter_type != "synthetic"
-            or settings.app_mode != "fixture"
+    def __init__(self, context: ClientContext, config=None):
+        if context.adapter_type != "synthetic" or (
+            settings.app_mode != "fixture"
+            and not settings.synthetic_intelligence_enabled
         ):
             raise NotConfigured("Replay unavailable")
         self.context = context
+        self.config = config or {}
 
     def _read(self, name, model):
         page = Page[model].model_validate(fixture(name))
         if page.offset or page.total != len(page.items):
             raise ValueError("Incomplete fixture")
         for item in page.items:
-            if item.client_id != self.context.id:
+            if item.client_id != "demo-commerce":
                 raise ValueError("Fixture scope mismatch")
-            yield item
+            yield item.model_copy(update={"client_id": self.context.id})
 
     async def check_connection(self) -> dict:
         for name, model in [
@@ -33,7 +33,7 @@ class SyntheticAdapter:
             ("orders", Order),
             ("inventory", Inventory),
         ]:
-            list(self._read(name, model))
+            next(self._read(name, model), None)
         return {"status": "ready", "sourceMode": "fixture"}
 
     async def get_products(self) -> AsyncIterator[Product]:

@@ -3,9 +3,15 @@ from alembic import context
 from app.db import engine
 from app.models import Base
 
-fileConfig(context.config.config_file_name)
+existing = context.config.attributes.get("connection")
+if existing is None:
+    fileConfig(context.config.config_file_name)
 if context.is_offline_mode():
     context.configure(url=engine.url, target_metadata=Base.metadata, literal_binds=True)
+    with context.begin_transaction():
+        context.run_migrations()
+elif existing is not None:
+    context.configure(connection=existing, target_metadata=Base.metadata)
     with context.begin_transaction():
         context.run_migrations()
 else:
