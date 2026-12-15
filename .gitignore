@@ -14,3 +14,7 @@ node_modules/
 .local/
 *.db
 next-env.d.ts
+
+.portal-state.json*
+web/test-results/
+web/playwright-report/

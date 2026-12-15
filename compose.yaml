@@ -27,10 +27,10 @@ services:
       timeout: 3s
       retries: 20
   web:
-    build:
-      context: ./web
-      args:
-        NEXT_PUBLIC_API_BASE_URL: ${NEXT_PUBLIC_API_BASE_URL:-http://localhost:8000}
+    build: ./web
+    environment:
+      PORTAL_API_URL: ${PORTAL_API_URL:-http://service:8000}
+      APP_ORIGIN: ${APP_ORIGIN:-http://localhost:3000}
     ports: ['127.0.0.1:3000:3000']
     depends_on:
       service:

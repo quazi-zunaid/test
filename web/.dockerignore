@@ -6,3 +6,8 @@
 **/*cache*
 .git
 .local
+.portal-state.json*
+fixtures
+tests
+playwright-report
+test-results

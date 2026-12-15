@@ -1,61 +1,69 @@
-# StockSense AI · Agentic AI and event intelligence
+# StockSense AI · Platform and client portals
 
-This branch extends [Stage 0](StockSense_AI_Foundation_Contracts.md) with a client-scoped analysis pipeline and a read-only assistant. The [MVP](StockSense_AI_MVP.md) and [parallel plan](StockSense_AI_Parallel_Work_Plan.md) describe the wider project. The Next.js shell remains minimal. Use the API or Swagger UI to run analysis and chat.
+The Next.js App Router UI talks to a same-origin `/api` proxy. This checkout includes the working FastAPI analysis service at `cc54039`. The Stage 1A authentication, administration, registry, configuration and settings APIs are only specified in the revised Foundation Contracts. Use the local fixture overlay below to demonstrate the complete portal flow. There is no automatic fallback on network errors.
 
-## Start with Docker Compose
+## Quick start for the local demonstration
 
-Use Docker Desktop with Linux containers or Docker Engine with Compose v2. Keep ports 3000 and 8000 available. The initial build downloads images and locked packages. Leave provider settings blank. From the repository root, create the local environment once.
-
-PowerShell
-```powershell
-Copy-Item .env.example .env
-```
-
-macOS or Linux
-```sh
-cp .env.example .env
-```
-
-Then run on either platform.
+Use Docker Desktop with Linux containers or Docker Engine with Compose v2. Keep ports 3000 and 8000 available. The first build downloads images and locked packages. If .env does not exist yet, run `Copy-Item .env.example .env` in PowerShell or `cp .env.example .env` in Bash. Keep `APP_MODE=fixture`. No provider keys are needed.
 
 ```sh
-docker compose up --build -d --wait
-docker compose ps
-docker compose logs service
+docker compose -f compose.yaml -f compose.portal.yaml up --build -d --wait
+docker compose -f compose.yaml -f compose.portal.yaml ps
 ```
 
-Open [StockSense](http://localhost:3000) and [Swagger UI](http://localhost:8000/docs). Use localhost to match the configured CORS origin. The API runs one process. Startup waits for PostgreSQL 16, migrates to Alembic head, seeds the database and starts Uvicorn. The web container waits for API readiness.
+Use localhost for the browser origin. These public test credentials belong only to the development fixture service. Use fictitious data throughout.
 
-- **Demo Commerce** shows a fixture replay dated 2027-01-01, one SKU, one order, one inventory record, one simulated festival and a recommendation for 1,530 units. The arithmetic example establishes the wire format. It makes no prediction about real sales.
-- **Kibo Demo** reports `not_configured`. It has empty lists and null KPIs. Provider operations return 503. A lookup for a different client's resource returns 404.
-- The seed retains the original `run-1` as a contract example. Sync still replays the synthetic snapshot. Each analysis POST creates its own run and persists events, mappings, mock recommendations and an execution report. Chat reads the selected run. Charts and scheduling remain outside this workstream.
-- Local trusted operator only. PostgreSQL stays inside Compose. The public ports bind to loopback. Keep secrets out of Git, client settings and public variables. Only the browser API base URL is passed to the frontend at build time. Rebuild after changing it. Before remote deployment add authentication and client membership enforcement.
+| Portal | Email | Password |
+| --- | --- | --- |
+| [Platform administration](http://localhost:3000/admin/login) | admin@example.test | Demo-admin-42 |
+| [Demo Commerce](http://localhost:3000/login) | owner@example.test | Demo-owner-42 |
 
-Stop with `docker compose down`. The database volume persists. To repeat the idempotent seed while running, use `docker compose exec service python -m app.fixtures.seed`.
+1. Sign in as platform administrator, choose **Onboard client**, supply a unique slug, create the draft, then provision an administrator with a unique email and temporary password of at least 10 characters. A failed account request can be retried in **Clients → Users**.
+2. Sign out. Use client sign-in with the temporary credentials. Change the password, confirm business details, choose Synthetic Demo Commerce, save the schema-driven fields, validate, review preferences and activate. Draft state survives reloads. Replacing configuration invalidates validation.
+3. Start sync, open the workspace and run an analysis. New tenants replay their own copy of the one-SKU contract scenario. Their run trace records fixture replay only. Dataset preferences do not generate new sales history. Their chat returns the contract answer. Their requests are never forwarded to Demo Commerce.
+4. For the complete eight-tool pipeline sign in as **owner@example.test** and choose **Run analysis**. Inspect the expandable execution trace, source evidence and recommendation drawer. Ask **Why is LED-001 critical?** in AI Assistant. This tenant uses existing FastAPI sync, analysis, report and chat endpoints with synthetic data and mock analytics.
+5. Stop with `docker compose -f compose.yaml -f compose.portal.yaml down`. PostgreSQL and the separate portal-demo state volume persist. Restarting the fixture service expires its in-memory sessions.
 
-## Verify
+**Local use only.** The fixture server is a separate development process on an internal Docker network. It checks sessions, CSRF, Origin, role, tenant membership and configuration revisions, stores salted password hashes, and accepts no integration secrets. Its code and state are excluded from the web image. The existing standalone FastAPI service still has no Stage 1A authorization and is reachable directly over loopback at [Swagger UI](http://localhost:8000/docs). Do not expose either service remotely.
+
+## Routes and implementation
+
+| Routes | Purpose |
+| --- | --- |
+| `/`, `/login`, `/admin/login`, `/change-password`, `/denied` | Session routing, sign-in, password replacement and access denial |
+| `/admin/dashboard`, `/admin/clients`, `/admin/clients/new`, `/admin/clients/[clientId]` | Operational metrics, client management and account provisioning |
+| `/admin/integrations`, `/admin/runs`, `/admin/settings` | Adapter availability, supported run totals and platform settings |
+| `/app/[clientId]/onboarding`, `/integrations`, `/settings` | Six-step setup, revision-aware configuration and preferences under the client prefix |
+| `/app/[clientId]/dashboard`, `/events`, `/forecasts`, `/inventory`, `/recommendations` | Analytics pages under the same client prefix |
+| `/app/[clientId]/runs`, `/runs/[runId]`, `/assistant` | History, execution details and session-only chat under the client prefix |
+
+- [Shared components](web/components) include Shell, membership switcher, Auth, Button, Modal/drawer, Password, Metric, Panel, Badge, Info, skeleton, toast, Table, SearchBox and Filter. The button and Radix dialog primitives follow shadcn/ui composition patterns. Inter is bundled locally.
+- Operations handles sync and analysis. Execution reads the status and report. Charts, Evidence and Intelligence share product, event, forecast and recommendation views. Setup consumes registry descriptors. Admin and Assistant are scoped to their respective portals.
+- [API helpers](web/lib/api.ts), [server session guards](web/lib/server.ts) and [data hooks](web/lib/data.ts) centralize errors, typed requests and tenant-scoped TanStack Query caches. Existing types come from [generated OpenAPI types](web/lib/types.ts). [Pending contracts](web/lib/contracts.ts) describe only missing Stage 1A additions.
+- [Screenshots](docs/screens) cover the login screens, admin overview, onboarding, desktop/tablet/mobile dashboard, events, evidence drawer, tool trace and assistant.
+
+## Backend handoff
+
+Without the overlay, use `docker compose up --build -d --wait` with a Stage 1A-capable service. Set server-only `PORTAL_API_URL` to that service origin and `APP_ORIGIN` to the exact browser origin. The default internal service address is http://service:8000. Current Stage 0 alone cannot sign users in. The proxy forwards HttpOnly cookies and the `X-CSRF-Token` header. Never put secrets in public Next.js variables. Reconcile the pending contract types with regenerated OpenAPI types when Stage 1A lands.
+
+The current contracts omit administrator names, industry updates, arbitrary business edits, full user lists, platform-wide run history, sync job history and scheduled analysis preferences beyond manual. Platform role alone cannot administer tenant integration secrets or launch tenant analysis. Kibo is unavailable until a real descriptor and validated adapter exist. Missing metrics, time series, confidence bands and historical comparisons remain unavailable. Daily sales, forecast charts and independent tenant analysis require backend data. Only a successful validation of the current revision enables activation.
+
+## Developer checks
 
 ```sh
 docker compose exec service pytest -q
 docker compose exec service alembic current
 docker compose exec service alembic check
-docker compose exec web npm run lint
-docker compose build web
+cd web
+npm ci
+npm run typecheck
+npm run lint
+npm run build
 ```
 
-The web Dockerfile runs `npm ci` and `npm run build`. Tests use an isolated schema inside a rolled-back PostgreSQL transaction. They exercise all 18 HTTP operations, including scope, pagination, filters, validation, background analysis, model and calendar failures, citation checks, tool argument validation, mock analytics, chat and generated OpenAPI consistency. No external providers are called.
+Playwright tests use Edge by default. Run against a **local disposable fixture setup** because the tests provision a client, change its settings and create synthetic analysis runs. From web in PowerShell use `$env:TEST_ORIGIN="http://localhost:3000"; npm run test:browser`. In Bash use `TEST_ORIGIN=http://localhost:3000 npm run test:browser`. To use bundled Chromium, install it with `npx playwright install chromium` and set `BROWSER_CHANNEL=chromium`. Set `SCREENSHOTS=1` to refresh screenshots. The default test origin for a standalone dev server is http://localhost:3100.
 
-PowerShell smoke checks
-```powershell
-Invoke-RestMethod http://localhost:8000/health
-Invoke-RestMethod http://localhost:8000/clients
-Invoke-RestMethod http://localhost:8000/clients/demo-commerce/dashboard
-Invoke-RestMethod http://localhost:8000/clients/kibo-demo/integration
-Invoke-RestMethod -Method Post -Uri http://localhost:8000/clients/demo-commerce/runs -ContentType application/json -InFile contracts/fixtures/run-request.json
-Invoke-RestMethod http://localhost:8000/clients/demo-commerce/runs/run-1
-```
-
-On macOS or Linux use `curl -fsS` with the same GET URLs. For POST use `curl -fsS -H 'Content-Type: application/json' --data @contracts/fixtures/run-request.json http://localhost:8000/clients/demo-commerce/runs`.
+For hot reload, run `docker compose up -d service`, then in two web terminals set `PORTAL_MODE=fixtures` and `APP_ORIGIN=http://localhost:3100`. Start `npm run fixtures` in one terminal and `npm run dev -- --webpack --port 3100` in the other. Local state goes to ignored web/.portal-state.json. Use Node 22.
 
 ## Run and inspect a simulation
 
@@ -101,7 +109,7 @@ The run and chat stay labeled `fixture` because all stock inputs and analytics a
 ### Evidence and model boundaries
 
 - The calendar client checks country, year, public-holiday type and subdivision. It obtains prior dates from previous years. Unsupported coverage, empty responses, throttling and timeouts surface as partial coverage. Search runs independently.
-- Web discovery uses up to three Responses requests for candidates, a second date check by name, and past occurrences. Only inline HTTPS citation annotations on the matching line count. An upcoming web event must match region, normalized name and inclusive dates across both searches and have citations from two distinct domain groups. This is corroboration of search results. It does not independently audit the publisher's page. Tentative events are excluded from mapping. Historical dates require their own citations. The API exposes source links in the report and event list. Display those links alongside search-based results in future UI work.
+- Web discovery uses up to three Responses requests for candidates, a second date check by name, and past occurrences. Only inline HTTPS citation annotations on the matching line count. An upcoming web event must match region, normalized name and inclusive dates across both searches and have citations from two distinct domain groups. This is corroboration of search results. It does not independently audit the publisher's page. Tentative events are excluded from mapping. Historical dates require their own citations. The API exposes source links in the report and event list. The portal displays citations alongside search results.
 - Provider caches are in memory for 24 hours and scoped by client, region and window. On provider failure only previously verified entries can be served stale. The registry merges duplicate occurrences, and each run retains a snapshot of its own evidence. Discovery returns up to five events. Mapping uses up to 50 active SKUs and rejects invented IDs and duplicate matches. Relevance remains a hypothesis.
 - The server enforces the stage order. OpenAI can prioritize an eligible event and select read-only chat tools. The run agent is bounded to eight requests and the assistant to four selection rounds. Model failures trigger local fallbacks where possible. Tool outputs return with matching call IDs. The run report stores summarized results and sources without provider keys, raw order lines or prompts.
 - Reporting uses a constrained model-selected title, action wording and ranking. The server renders all figures from persisted recommendations. Arbitrary model prose cannot change quantities, currency or revenue. Chat is single-turn. Hypothetical stock changes are explicitly unsupported by the mock.
@@ -144,4 +152,4 @@ The OpenAPI export does not connect to the database. Run database commands insid
 | Developer 3 | `feat/forecast-inventory` | Use dated order lines and inventory contracts for seasonal evidence, forecasting, restock calculations and tests. |
 | Developer 4 | `feat/dashboard` | Use the generated types and fixtures for the dashboard, polling, evidence views and client-switch regression checks. |
 
-Coordinate shared migrations and generated contract changes before merging. The new nullable runs.analysis JSONB column keeps the existing replay compatible.
+Coordinate shared migrations and generated contract changes before merging. The nullable runs.analysis JSONB column keeps the existing replay compatible.
