@@ -646,6 +646,19 @@ export interface components {
              * @enum {string}
              */
             discoveryMode: "fixture" | "live";
+            /** Syncid */
+            syncId?: string | null;
+            /** Configrevision */
+            configRevision?: number | null;
+            /** Region */
+            region?: string | null;
+            /** Timezone */
+            timezone?: string | null;
+            /** Currency */
+            currency?: string | null;
+            changes?: components["schemas"]["Comparison"] | null;
+            /** Summaryprovider */
+            summaryProvider?: string | null;
             /**
              * Mockanalytics
              * @default true
@@ -741,9 +754,13 @@ export interface components {
             safetyStockPolicy?: ("fixed" | "days" | "manual") | null;
             /**
              * Analysisfrequency
-             * @constant
+             * @enum {string}
              */
-            analysisFrequency: "manual";
+            analysisFrequency: "manual" | "daily";
+            /** Executiontime */
+            executionTime?: string | null;
+            /** Syncbeforeanalysis */
+            syncBeforeAnalysis?: boolean | null;
             /** Eventcategories */
             eventCategories?: ("festival" | "sports" | "season" | "commercial" | "other")[] | null;
             /** Limitations */
@@ -833,6 +850,25 @@ export interface components {
             sourceMode: "fixture" | "live" | "export" | "cached";
             /** Lastsyncat */
             lastSyncAt: string | null;
+        };
+        /** Comparison */
+        Comparison: {
+            /** Previousrunid */
+            previousRunId?: string | null;
+            /** Reason */
+            reason?: string | null;
+            /** Newrisks */
+            newRisks?: string[];
+            /** Newcritical */
+            newCritical?: string[];
+            /** Resolved */
+            resolved?: string[];
+            /** Restock */
+            restock?: components["schemas"]["RecommendationChange"][];
+            /** Deadlines */
+            deadlines?: components["schemas"]["RecommendationChange"][];
+            /** Exposuredelta */
+            exposureDelta?: string | null;
         };
         /** Counts */
         Counts: {
@@ -1456,39 +1492,6 @@ export interface components {
             /** Schedulerenabled */
             schedulerEnabled: boolean;
         };
-        /** Preferences */
-        Preferences: {
-            /** Region */
-            region?: string | null;
-            /** Country */
-            country?: string | null;
-            /** Operatingregions */
-            operatingRegions?: string[] | null;
-            /** Timezone */
-            timezone?: string | null;
-            /** Currency */
-            currency?: string | null;
-            /** Historyyears */
-            historyYears?: number | null;
-            /** Forecasthorizondays */
-            forecastHorizonDays?: number | null;
-            /** Defaultsupplierleadtimedays */
-            defaultSupplierLeadTimeDays?: number | null;
-            /** Safetystockpct */
-            safetyStockPct?: number | null;
-            /** Procurementbufferdays */
-            procurementBufferDays?: number | null;
-            /** Ordermultiple */
-            orderMultiple?: number | null;
-            /** Inventoryfreshnessdays */
-            inventoryFreshnessDays?: number | null;
-            /** Safetystockpolicy */
-            safetyStockPolicy?: ("fixed" | "days" | "manual") | null;
-            /** Analysisfrequency */
-            analysisFrequency?: "manual" | null;
-            /** Eventcategories */
-            eventCategories?: ("festival" | "sports" | "season" | "commercial" | "other")[] | null;
-        };
         /** Product */
         Product: {
             /** Clientid */
@@ -1628,6 +1631,15 @@ export interface components {
             explanation: string;
             evidence: components["schemas"]["Evidence"];
         };
+        /** RecommendationChange */
+        RecommendationChange: {
+            /** Sku */
+            sku: string;
+            /** From */
+            from: string | null;
+            /** To */
+            to: string | null;
+        };
         /** RecommendationDetail */
         RecommendationDetail: {
             method?: components["schemas"]["ModelResult"] | null;
@@ -1663,6 +1675,16 @@ export interface components {
         };
         /** Run */
         Run: {
+            /** Commercemode */
+            commerceMode?: ("kibo" | "synthetic") | null;
+            /** Calculationmode */
+            calculationMode?: string | null;
+            /** Discoverymode */
+            discoveryMode?: string | null;
+            /** Mappingmode */
+            mappingMode?: string | null;
+            /** Summaryprovider */
+            summaryProvider?: string | null;
             /** Runid */
             runId: string;
             /**
@@ -1726,6 +1748,16 @@ export interface components {
         };
         /** RunSummary */
         RunSummary: {
+            /** Commercemode */
+            commerceMode?: ("kibo" | "synthetic") | null;
+            /** Calculationmode */
+            calculationMode?: string | null;
+            /** Discoverymode */
+            discoveryMode?: string | null;
+            /** Mappingmode */
+            mappingMode?: string | null;
+            /** Summaryprovider */
+            summaryProvider?: string | null;
             /** Runid */
             runId: string;
             /**
@@ -1789,6 +1821,39 @@ export interface components {
         };
         /** Scheduler */
         Scheduler: {
+            /**
+             * Serviceenabled
+             * @default false
+             */
+            serviceEnabled: boolean;
+            /**
+             * Demoallowed
+             * @default false
+             */
+            demoAllowed: boolean;
+            /**
+             * Frequency
+             * @default manual
+             * @enum {string}
+             */
+            frequency: "manual" | "daily";
+            /** Executiontime */
+            executionTime?: string | null;
+            /**
+             * Syncbeforeanalysis
+             * @default true
+             */
+            syncBeforeAnalysis: boolean;
+            /** Lastsuccessat */
+            lastSuccessAt?: string | null;
+            /** Lastfailure */
+            lastFailure?: string | null;
+            /** Lastsyncat */
+            lastSyncAt?: string | null;
+            /** Runid */
+            runId?: string | null;
+            /** Status */
+            status?: ("queued" | "running" | "completed" | "partial" | "failed") | null;
             /** Enabled */
             enabled: boolean;
             /** Lastrunat */
@@ -1839,6 +1904,10 @@ export interface components {
             result: {
                 [key: string]: unknown;
             };
+            /** Providercalls */
+            providerCalls?: {
+                [key: string]: string;
+            }[];
         };
         /** StockPoint */
         StockPoint: {
@@ -1899,6 +1968,12 @@ export interface components {
         };
         /** SyncMetrics */
         SyncMetrics: {
+            /**
+             * Trigger
+             * @default manual
+             * @enum {string}
+             */
+            trigger: "manual" | "scheduled";
             /**
              * Progress
              * @default 0
@@ -2017,6 +2092,48 @@ export interface components {
             durationMs: number;
             /** Resultcount */
             resultCount: number;
+        };
+        /** UpdatePreferences */
+        UpdatePreferences: {
+            /** Region */
+            region?: string | null;
+            /** Country */
+            country?: string | null;
+            /** Operatingregions */
+            operatingRegions?: string[] | null;
+            /** Timezone */
+            timezone?: string | null;
+            /** Currency */
+            currency?: string | null;
+            /** Historyyears */
+            historyYears?: number | null;
+            /** Forecasthorizondays */
+            forecastHorizonDays?: number | null;
+            /** Defaultsupplierleadtimedays */
+            defaultSupplierLeadTimeDays?: number | null;
+            /** Safetystockpct */
+            safetyStockPct?: number | null;
+            /** Procurementbufferdays */
+            procurementBufferDays?: number | null;
+            /** Ordermultiple */
+            orderMultiple?: number | null;
+            /** Inventoryfreshnessdays */
+            inventoryFreshnessDays?: number | null;
+            /** Safetystockpolicy */
+            safetyStockPolicy?: ("fixed" | "days" | "manual") | null;
+            /** Analysisfrequency */
+            analysisFrequency?: ("manual" | "daily") | null;
+            /** Executiontime */
+            executionTime?: string | null;
+            /** Syncbeforeanalysis */
+            syncBeforeAnalysis?: boolean | null;
+            /** Eventcategories */
+            eventCategories?: ("festival" | "sports" | "season" | "commercial" | "other")[] | null;
+            /**
+             * Requestscheduledrun
+             * @default false
+             */
+            requestScheduledRun: boolean;
         };
         /** Validation */
         Validation: {
@@ -4408,7 +4525,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["Preferences"];
+                "application/json": components["schemas"]["UpdatePreferences"];
             };
         };
         responses: {

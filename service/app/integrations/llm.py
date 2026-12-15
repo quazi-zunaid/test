@@ -1,13 +1,16 @@
 """Bounded Responses API calls. A model can select tools, never a tenant."""
 
 import json
+from contextvars import ContextVar
 from typing import Any
-
-from openai import AsyncOpenAI, OpenAIError
-from pydantic import BaseModel, ConfigDict
 
 from app.config import settings
 from app.schemas import ClientContext
+from openai import AsyncOpenAI, OpenAIError
+from pydantic import BaseModel, ConfigDict
+
+# Per stage and task, never global per-tenant credentials or model content.
+calls: ContextVar[list | None] = ContextVar("provider_calls", default=None)
 
 
 class ProviderError(Exception):
@@ -34,6 +37,17 @@ async def request(ctx, *, schema=None, search=False, **kwargs):
     model = settings.openai_search_model if search else settings.openai_model
     if not model:
         raise ProviderError("Missing model")
+    record = {
+        "model": model,
+        "operation": "web_search"
+        if search
+        else schema.__name__
+        if schema
+        else "tool_selection",
+        "status": "failed",
+    }
+    if calls.get() is not None:
+        calls.get().append(record)
     try:
         async with await get_llm_client(ctx) as client:
             method = client.responses.create
@@ -43,7 +57,7 @@ async def request(ctx, *, schema=None, search=False, **kwargs):
             response = await method(
                 model=model,
                 store=False,
-                max_output_tokens=3500 if search else 1800,
+                max_output_tokens=4500 if search or schema else 1800,
                 **kwargs,
             )
             if response.status != "completed" or any(
@@ -56,7 +70,9 @@ async def request(ctx, *, schema=None, search=False, **kwargs):
             if schema:
                 if response.output_parsed is None:
                     raise ProviderError("Missing structured result")
+                record["status"] = "completed"
                 return response.output_parsed
+            record["status"] = "completed"
             return response
     except (OpenAIError, ValueError, TimeoutError) as exc:
         raise ProviderError("Provider request failed") from exc

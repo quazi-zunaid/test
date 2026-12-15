@@ -12,6 +12,7 @@ services:
       timeout: 3s
       retries: 20
   service:
+    image: ${COMPOSE_PROJECT_NAME:-stocksense}-service
     build:
       context: .
       dockerfile: service/Dockerfile
@@ -26,6 +27,16 @@ services:
       interval: 5s
       timeout: 3s
       retries: 20
+  scheduler:
+    image: ${COMPOSE_PROJECT_NAME:-stocksense}-service
+    pull_policy: never
+    env_file: .env
+    depends_on:
+      service:
+        condition: service_healthy
+    command: python -m app.jobs.scheduler
+    restart: unless-stopped
+    stop_grace_period: 30s
   web:
     build: ./web
     environment:

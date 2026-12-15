@@ -2,6 +2,12 @@
 
 The Next.js dashboard and FastAPI service run together with PostgreSQL. The dashboard uses its same-origin `/api` proxy for authentication, administration, onboarding, analysis and chat. See the [API walkthrough and complete route inventory](docs/stage-1a.md).
 
+## Stage 4 proactive analysis
+
+[Daily schedules, live AI setup and authenticated verification](docs/proactive-intelligence.md)
+
+Compose starts a dedicated scheduler after API migrations. Automatic execution defaults to off. Set `SCHEDULER_ENABLED=true` in the server environment and enable daily analysis under Settings or Integrations for each active tenant. For a local synthetic demonstration only, set `SCHEDULER_DEMO_ENABLED=true` before starting Compose.
+
 ## Stage 3 forecasting and inventory
 
 [Analytical policy, measured results, reproduction steps and limitations](docs/forecasting-inventory.md)
@@ -76,7 +82,7 @@ The service uses Argon2id, opaque HttpOnly SameSite=Lax cookies, session-bound C
 
 AES-256-GCM binds each encrypted value to a tenant, adapter and field. Only presence flags are returned. Omission retains a same-adapter secret, replacement encrypts with a fresh nonce and null clears it. The synthetic schema accepts no secrets. Tests use an isolated descriptor to exercise encrypted writes and tamper rejection. Kibo uses a fixed OAuth host, verified tenant routing, public IP checks and pinned HTTPS connections. Client-supplied service URLs are rejected.
 
-The generator stores raw business data. Lead time preferences, safety policy, secondary regions and event filters remain reserved for future engines. Manual analysis is the only accepted frequency.
+The generator stores raw business data. Lead time preferences, safety policy, secondary regions and event filters remain reserved for future engines. Active clients support manual and daily analysis.
 
 ## Simulation and provider modes
 
@@ -94,7 +100,7 @@ OPENAI_MODEL=
 OPENAI_SEARCH_MODEL=
 ```
 
-Supply the key and model names server-side. The general model must support Responses function calling and structured output. The search model must support the web search tool. This opt-in sends region, category and product metadata, compact analytical facts, and chat questions to the configured providers as appropriate. Do not include personal information in chat. API usage may incur charges. Provider mode uses today's date in the client timezone. Omit `asOf`. Without the synthetic opt-in, live mode seeds metadata only. Kibo requires an activated tenant configuration.
+Supply the key and model names server-side. The general model must support Responses function calling and structured output. The search model must support the web search tool. This opt-in sends region, category and product metadata, compact analytical facts, and chat questions to the configured providers as appropriate. Do not include personal information in chat. API usage may incur charges. Live commerce uses today's date in the client timezone. New synthetic clients keep their configured reference date even with live providers. Omit `asOf`. Without the synthetic opt-in, live mode seeds metadata only. Kibo requires an activated tenant configuration.
 
 Synthetic runs and chat retain the `fixture` label. Kibo commerce inputs are labeled `live`. Use `calculationMode`, `commerceMode`, `mappingMode` and `modelVersion` for provenance. The report distinguishes `discoveryMode`, `mockAnalytics`, each step's driver, and each event's source mode. A `partial` run includes warnings and can still expose grounded results. A failed run does not replace the last usable dashboard. If switching modes, the API isolates the two sets of run IDs.
 
@@ -102,7 +108,7 @@ Synthetic runs and chat retain the `fixture` label. Kibo commerce inputs are lab
 
 - The calendar client checks country, year, public-holiday type and subdivision. It obtains prior dates from previous years. Unsupported coverage, empty responses, throttling and timeouts surface as partial coverage. Search runs independently.
 - Web discovery uses up to three Responses requests for candidates, a second date check by name, and past occurrences. Only inline HTTPS citation annotations on the matching line count. An upcoming web event must match region, normalized name and inclusive dates across both searches and have citations from two distinct domain groups. This is corroboration of search results. It does not independently audit the publisher's page. Tentative events are excluded from mapping. Historical dates require their own citations. The API exposes source links in the report and event list. The dashboard shows links alongside sourced results.
-- Provider caches are in memory for 24 hours and scoped by client, region and window. On provider failure only previously verified entries can be served stale. The registry merges duplicate occurrences, and each run retains a snapshot of its own evidence. Discovery returns up to five events. Provider mapping uses up to 50 active SKUs and rejects invented IDs and duplicate matches. Relevance remains a hypothesis.
+- Provider caches are in memory for 24 hours and scoped by client, region and window. On provider failure only previously verified entries can be served stale. The registry merges duplicate occurrences, and each run retains a snapshot of its own evidence. Discovery returns up to five events. Provider mapping uses up to two batches of 50 active SKUs per event and rejects invented IDs and duplicate matches. Relevance remains a hypothesis.
 - The server enforces the stage order. OpenAI can prioritize an eligible event and select read-only chat tools. The run agent is bounded to eight requests and the assistant to four selection rounds. Model failures trigger local fallbacks where possible. Tool outputs return with matching call IDs. The run report stores summarized results and sources without provider keys, raw order lines or prompts.
 - Reporting uses a constrained model-selected title, action wording and ranking. The server renders all figures from persisted recommendations. Arbitrary model prose cannot change quantities, currency or revenue. Chat is single-turn. Computed runs support hypothetical delays to confirmed receipts.
 - [ComputedPipeline](service/app/intelligence/computed.py) runs batched normalized demand, event associations, model selection and stock projections. The [analytical guide](docs/forecasting-inventory.md) explains settings and limitations. Migration ab38ec0d75fe adds a nullable SKU snapshot column. Startup applies migrations automatically.

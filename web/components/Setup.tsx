@@ -33,6 +33,7 @@ import {
   stamp,
   useToast,
 } from "./ui";
+import { Schedule } from "./Schedule";
 import { Sync } from "./Operations";
 const steps = [
   "Business",
@@ -53,7 +54,7 @@ function Preferences({ data, after }: { data: Settings; after?: () => void }) {
   } = useForm({
     defaultValues: {
       forecastHorizonDays: data.forecastHorizonDays,
-      analysisFrequency: data.analysisFrequency,
+      ...(after ? { analysisFrequency: "manual" } : {}),
     },
   });
   const [error, set] = useState<unknown>();
@@ -81,16 +82,10 @@ function Preferences({ data, after }: { data: Settings; after?: () => void }) {
             {...register("forecastHorizonDays", { valueAsNumber: true })}
           />
         </label>
-        <label>
-          Analysis frequency
-          <select {...register("analysisFrequency")}>
-            <option value="manual">Manual</option>
-          </select>
-        </label>
       </div>
       <p className="fine">
-        Automatic scheduling, safety stock, lead time and event categories are
-        not configurable on this service.
+        Daily schedules use this forecast horizon. Configure automatic analysis
+        after activation.
       </p>
       <Issue error={error} />
       <div>
@@ -553,7 +548,7 @@ export function Setup({
   page: string;
   edit?: boolean;
 }) {
-  const { url, base, id } = useSpace(),
+  const { url, base, id, fixture } = useSpace(),
     s = useApi<Settings>(url + "/settings"),
     i = useApi<Integration>(url + "/integration"),
     a = useApi<{ items: Adapter[] }>("/adapters"),
@@ -594,6 +589,7 @@ export function Setup({
             <Preferences data={s.data} />
           </Panel>
         </div>
+        {!fixture && current.status === "active" && <Schedule />}
       </>
     );
   return (
@@ -649,6 +645,7 @@ export function Setup({
           </p>
         </Panel>
       </div>
+      {!fixture && current.status === "active" && <Schedule />}
     </>
   );
 }

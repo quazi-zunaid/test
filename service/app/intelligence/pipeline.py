@@ -22,12 +22,37 @@ class Step(s.Trace):
     progress: s.Progress
     driver: Literal["server", "openai", "fallback"]
     result: dict
+    provider_calls: list[dict[str, str]] = Field(default_factory=list)
+
+
+class RecommendationChange(s.Model):
+    sku: str
+    previous: str | None = Field(alias="from")
+    to: str | None
+
+
+class Comparison(s.Model):
+    previous_run_id: str | None = None
+    reason: str | None = None
+    new_risks: list[str] = Field(default_factory=list)
+    new_critical: list[str] = Field(default_factory=list)
+    resolved: list[str] = Field(default_factory=list)
+    restock: list[RecommendationChange] = Field(default_factory=list)
+    deadlines: list[RecommendationChange] = Field(default_factory=list)
+    exposure_delta: str | None = None
 
 
 class Analysis(s.Model):
     run_id: s.Id
     horizon_days: int
     discovery_mode: Literal["fixture", "live"]
+    sync_id: s.Id | None = None
+    config_revision: int | None = None
+    region: str | None = None
+    timezone: str | None = None
+    currency: str | None = None
+    changes: Comparison | None = None
+    summary_provider: str | None = None
     mock_analytics: bool = True
     commerce_mode: s.AdapterType | None = None
     mapping_mode: Literal["fixture", "live"] | None = None
@@ -67,17 +92,29 @@ class Pipeline:
             select(m.Product)
             .filter_by(client_id=self.ctx.id, active=True)
             .order_by(m.Product.sku)
-            .limit(1001 if settings.app_mode == "fixture" else 51)
+            .limit(1001 if settings.app_mode == "fixture" else 101)
         )
         products = list(self.db.scalars(stmt))
-        cap = 1000 if settings.app_mode == "fixture" else 50
+        cap = 1000 if settings.app_mode == "fixture" else 100
         if len(products) > cap:
             self.report.warnings.append(f"Catalog limited to {cap} products")
+        excluded = []
+        if len(products) > cap:
+            excluded = list(
+                self.db.scalars(
+                    select(m.Product.sku)
+                    .filter_by(client_id=self.ctx.id, active=True)
+                    .order_by(m.Product.sku)
+                    .offset(cap)
+                    .limit(1000)
+                )
+            )
         self.products = {p.sku: s.Product.model_validate(p) for p in products[:cap]}
         self.categories = sorted({p.category for p in self.products.values()})
         return len(self.products), {
             "categories": self.categories[:10],
             "skus": list(self.products),
+            "excludedSkus": excluded,
         }
 
     async def discover_events(self, args):
@@ -119,19 +156,39 @@ class Pipeline:
             if args.eventId not in {e.id for e in eligible}:
                 self.report.warnings.append("Ignored invalid event priority")
             eligible.sort(key=lambda e: e.id != args.eventId)
+        batches = []
+        products = list(self.products.values())
+        size = 50 if settings.app_mode == "live" else 1000
+        # Two bounded calls per event for the demonstration catalog.
         for event in eligible:
-            try:
-                self.report.mappings.extend(
-                    await mapping.map_products(
-                        self.ctx, event, list(self.products.values())
+            for i in range(0, len(products), size):
+                batch = products[i : i + size]
+                entry = {
+                    "eventId": event.id,
+                    "skus": [p.sku for p in batch],
+                    "status": "completed",
+                }
+                batches.append(entry)
+                try:
+                    matches = await mapping.map_products(self.ctx, event, batch)
+                    self.report.mappings.extend(matches)
+                    entry["matches"] = len(matches)
+                    if (
+                        settings.app_mode == "live"
+                        and llm.calls.get()
+                        and llm.calls.get()[-1]["status"] == "cached"
+                    ):
+                        entry["status"] = "cached"
+                except llm.ProviderError:
+                    entry["status"] = "failed"
+                    self.report.warnings.append(
+                        f"Mapping unavailable for {event.id}, batch {i // size + 1}"
                     )
-                )
-            except llm.ProviderError:
-                self.report.warnings.append("Mapping unavailable for " + event.id)
         return len(self.report.mappings), {
+            "batches": batches,
             "matches": [
                 {"eventId": x.event_id, "sku": x.sku} for x in self.report.mappings
-            ]
+            ],
         }
 
     def history(self, sku):
@@ -324,13 +381,29 @@ class Pipeline:
     async def generate_summary(self, args):
         try:
             actionable = [r for r in self.rows if r.forecast_qty is not None]
-            self.report.summary = await reporting.summarize(self.ctx, actionable)
+            if settings.app_mode == "live" and len(actionable) > 15:
+                # Keep structured output bounded, append deterministic lower priorities.
+                ordered = reporting.fallback(actionable).actions
+                lookup = {r.id: r for r in actionable}
+                self.report.summary = await reporting.summarize(
+                    self.ctx, [lookup[a.recommendation_id] for a in ordered[:15]]
+                )
+                self.report.summary.actions.extend(ordered[15:])
+                self.report.summary_provider = "openai_top15"
+            else:
+                self.report.summary = await reporting.summarize(self.ctx, actionable)
+                self.report.summary_provider = (
+                    "openai"
+                    if actionable and settings.app_mode == "live"
+                    else "deterministic"
+                )
             if not actionable and self.rows and not self.report.mock_analytics:
                 self.report.summary = s.Summary(
                     summary="Insufficient eligible sales. " + self.rows[0].explanation,
                     actions=[],
                 )
         except llm.ProviderError:
+            self.report.summary_provider = "deterministic_fallback"
             self.report.warnings.append("Using deterministic summary")
             self.report.summary = reporting.fallback(actionable)
         return len(self.report.summary.actions), self.report.summary.model_dump(

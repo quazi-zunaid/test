@@ -213,6 +213,59 @@ test("provision and activate", async ({ page: p }) => {
     await expect(p.getByText("Holi / supported")).toBeVisible();
     await p.goto("/app/" + id + "/events");
     await expect(p.getByText(/median observed ratio/).first()).toBeVisible();
+    if (process.env.TEST_SCHEDULER === "1") {
+      await p.goto("/app/" + id + "/settings");
+      await p.getByLabel("Enable daily analysis").check();
+      await p.getByLabel("Local execution time").fill("07:30");
+      await button(p, "Save schedule").click();
+      await expect(p.getByText("Daily at 07:30 in Asia/Kolkata")).toBeVisible();
+      await button(p, "Run scheduled check now").click();
+      await expect
+        .poll(async () => (await get("/scheduler")).status, {
+          timeout: 90000,
+          intervals: [1000, 2000],
+        })
+        .toBe("completed");
+      const status = await get("/scheduler");
+      const latest = await get("/dashboard");
+      const automatic = await get("/runs/" + status.runId);
+      const record = await get("/runs/" + status.runId + "/report");
+      expect(status.lastSuccessAt).toBeTruthy();
+      expect(status.nextRunAt).toBeTruthy();
+      expect(automatic.trigger).toBe("scheduled");
+      expect(automatic.asOf).toBe(run.asOf);
+      expect(record.syncId).not.toBe(report.quality.syncId);
+      expect(record.quality.syncId).toBe(record.syncId);
+      expect(record.steps).toHaveLength(8);
+      expect(latest.runId).toBe(status.runId);
+      expect(latest.kpis).toEqual(dash.kpis);
+      expect(record.changes.previousRunId).toBe(dash.runId);
+      expect(record.changes.restock).toEqual([]);
+      console.log(
+        "Scheduled verification",
+        JSON.stringify({
+          status,
+          changes: record.changes,
+          totals: latest.kpis,
+        }),
+      );
+      await p.goto("/app/" + id + "/runs");
+      await expect(
+        p.getByRole("cell", { name: "scheduled", exact: true }),
+      ).toBeVisible();
+      await expect(
+        p.getByRole("cell", { name: "manual", exact: true }),
+      ).toBeVisible();
+      await p.goto("/app/" + id + "/dashboard");
+      await expect(
+        p.getByText("Changes since previous analysis"),
+      ).toBeVisible();
+      await p.goto("/app/" + id + "/integrations");
+      await p.getByLabel("Enable daily analysis").uncheck();
+      await button(p, "Save schedule").click();
+      await expect(p.getByText("Manual only")).toBeVisible();
+      expect((await get("/scheduler")).enabled).toBe(false);
+    }
     await p.goto(reportURL);
   } else
     await expect(p.getByText("fixture_replay", { exact: true })).toBeVisible();

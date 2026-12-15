@@ -660,7 +660,11 @@ function Details({ id, provision }: { id: string; provision: boolean }) {
 function Directory({ page }: { page: string }) {
   const registry = useAdapters(),
     stats = useApi<Stats>("/admin/dashboard"),
-    { user, fixture } = useSpace();
+    { user, fixture } = useSpace(),
+    platform = useApi<S["PlatformSettings"]>(
+      "/admin/settings",
+      !fixture && page === "settings",
+    );
   if (page === "integrations")
     return (
       <>
@@ -723,6 +727,20 @@ function Directory({ page }: { page: string }) {
             rows={[
               ["Account", user.email],
               ["Access", "Platform administrator"],
+              [
+                "Scheduler",
+                platform.data
+                  ? platform.data.schedulerEnabled
+                    ? "Enabled"
+                    : "Disabled"
+                  : "Unavailable",
+              ],
+              [
+                "AI provider mode",
+                platform.data?.mode === "fixture"
+                  ? "Offline"
+                  : platform.data?.mode,
+              ],
               ["Portal", fixture ? "Development fixtures" : "Backend API"],
             ]}
           />

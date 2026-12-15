@@ -79,6 +79,14 @@ async def map_products(
     )
     key = (context.id, settings.openai_model, sha256(payload.encode()).digest())
     if key in _cache:
+        if llm.calls.get() is not None:
+            llm.calls.get().append(
+                {
+                    "operation": "Matches",
+                    "status": "cached",
+                    "model": settings.openai_model,
+                }
+            )
         return list(_cache[key])
     for _ in range(2):
         try:

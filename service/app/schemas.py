@@ -314,6 +314,7 @@ class SyncQueued(Model):
 
 
 class SyncMetrics(Model):
+    trigger: Trigger = "manual"
     progress: Progress = 0
     stage: str = "queued"
     fetched: Qty = 0
@@ -342,6 +343,11 @@ class RunQueued(Model):
 
 
 class RunSummary(Model):
+    commerce_mode: AdapterType | None = Field(None, exclude_if=lambda v: v is None)
+    calculation_mode: str | None = Field(None, exclude_if=lambda v: v is None)
+    discovery_mode: str | None = Field(None, exclude_if=lambda v: v is None)
+    mapping_mode: str | None = Field(None, exclude_if=lambda v: v is None)
+    summary_provider: str | None = Field(None, exclude_if=lambda v: v is None)
     run_id: Id
     status: JobStatus
     trigger: Trigger
@@ -404,6 +410,16 @@ class ChatResponse(Model):
 
 
 class Scheduler(Model):
+    service_enabled: bool = False
+    demo_allowed: bool = False
+    frequency: Literal["manual", "daily"] = "manual"
+    execution_time: str | None = None
+    sync_before_analysis: bool = True
+    last_success_at: Timestamp | None = None
+    last_failure: str | None = None
+    last_sync_at: Timestamp | None = None
+    run_id: Id | None = None
+    status: JobStatus | None = None
     enabled: StrictBool
     last_run_at: Timestamp | None
     next_run_at: Timestamp | None

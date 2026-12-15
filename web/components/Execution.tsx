@@ -27,6 +27,7 @@ import {
   Empty,
 } from "./ui";
 import { Sources } from "./Evidence";
+import { Changes } from "./Schedule";
 import { Operations } from "./Operations";
 import { Table } from "./Table";
 const descriptions: Record<string, string> = {
@@ -93,7 +94,18 @@ export function History() {
                 ],
                 ["As of", (r) => date(r.asOf), (r) => r.asOf],
                 ["Trigger", (r) => r.trigger],
-                ["Data", (r) => <Badge value={r.sourceMode} />],
+                [
+                  "Commerce",
+                  (r) => <Badge value={r.commerceMode ?? r.sourceMode} />,
+                ],
+                [
+                  "AI mode",
+                  (r) =>
+                    r.discoveryMode === "fixture"
+                      ? "Offline"
+                      : (r.discoveryMode ?? "Replay"),
+                ],
+                ["Calculations", (r) => r.calculationMode ?? "Fixture"],
                 ["Status", (r) => <Badge value={r.status} />],
                 [
                   "Details",
@@ -133,6 +145,9 @@ function resultText(value: S["Step"]["result"]) {
   const fields = [
     "categories",
     "skus",
+    "excludedSkus",
+    "batches",
+    "status",
     "providers",
     "events",
     "matches",
@@ -254,6 +269,11 @@ function Trace({
                   <Badge value={detail.stage} />
                   <span>Driver · {detail.driver}</span>
                 </div>
+                {detail.providerCalls?.map((c, i) => (
+                  <p className="fine" key={i}>
+                    {c.operation} / {c.model} / {c.status}
+                  </p>
+                ))}
                 <pre>{resultText(detail.result)}</pre>
               </>
             ) : (
@@ -327,7 +347,23 @@ export function Execution({ runId }: { runId: string }) {
             <Badge value={replay ? "Fixture replay" : r.sourceMode} />
             {snapshot && (
               <>
-                <Badge value={snapshot.discoveryMode + " discovery"} />
+                <Badge
+                  value={
+                    (snapshot.discoveryMode === "fixture"
+                      ? "Offline"
+                      : "Live") + " discovery"
+                  }
+                />
+                <Badge
+                  value={
+                    (snapshot.mappingMode === "fixture"
+                      ? "Offline"
+                      : (snapshot.mappingMode ?? "Unknown")) + " mapping"
+                  }
+                />
+                {snapshot.summaryProvider && (
+                  <Badge value={snapshot.summaryProvider + " summary"} />
+                )}
                 {snapshot.mockAnalytics ? (
                   <Badge value="Mock analytics" />
                 ) : (
@@ -374,7 +410,10 @@ export function Execution({ runId }: { runId: string }) {
         <Issue error={report.error} retry={report.refetch} />
       </Panel>
       <div className="wide-grid">
-        <Trace run={r} report={snapshot} />
+        <div className="stack">
+          {snapshot && <Changes report={snapshot} />}
+          <Trace run={r} report={snapshot} />
+        </div>
         <div className="stack self-start">
           <Panel title="Analysis summary">
             <p>

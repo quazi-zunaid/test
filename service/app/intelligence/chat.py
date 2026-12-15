@@ -51,7 +51,7 @@ async def converse(context, question, tools):
     # Local numerical requests must use the exact question (especially delay
     # days). General live questions keep the provider's read-only tool loop.
     analytical = re.search(
-        r"what if|what happens|suppose|simulate|delay|\blate\b|accur|backtest|wape|insufficient|histor|evidence|associated",
+        r"what if|what happens|suppose|simulate|delay|\blate\b|exposure|sales at risk|revenue at risk|immediate|sufficient|reliab|accur|backtest|wape|insufficient|histor|evidence|associated",
         question,
         re.IGNORECASE,
     )

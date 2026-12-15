@@ -16,7 +16,7 @@ from app.dependencies import check_idle, check_range
 BATCH = 400
 
 
-def queue(db, ctx, body):
+def queue(db, ctx, body, *, scheduled=False):
     check_range(body.start, body.end)
     check_idle(ctx, db, sync=True)
     row = db.get(m.Integration, ctx.id)
@@ -32,10 +32,14 @@ def queue(db, ctx, body):
             source_mode="fixture" if ctx.adapter_type == "synthetic" else "live",
             counts={"products": 0, "orders": 0, "inventory": 0},
             warnings=[],
-            metrics=s.SyncMetrics(config_revision=row.config_revision).model_dump(),
+            metrics=s.SyncMetrics(
+                config_revision=row.config_revision,
+                trigger="scheduled" if scheduled else "manual",
+            ).model_dump(),
         )
     )
-    db.commit()
+    if not scheduled:
+        db.commit()
     return s.SyncQueued(client_id=ctx.id, job_id=job_id, status="queued")
 
 

@@ -28,6 +28,7 @@ class Settings(BaseSettings):
     demo_region: str = "IN"
     forecast_horizon_days: int = Field(90, ge=1, le=180)
     scheduler_enabled: bool = False
+    scheduler_demo_enabled: bool = False
     analysis_timezone: str = "Asia/Kolkata"
     demo_as_of: date = "2027-01-01"
 

@@ -31,6 +31,7 @@ import {
 } from "./ui";
 import { Demand, RiskChart, Series } from "./Charts";
 import { Drawer, Product } from "./Evidence";
+import { Changes } from "./Schedule";
 import { Operations } from "./Operations";
 import { Table } from "./Table";
 export function Overview({ data: d }: { data: Data }) {
@@ -88,6 +89,16 @@ export function Overview({ data: d }: { data: Data }) {
           )}
         </p>
       )}
+      {run.data && (
+        <p className="fine">
+          Trigger {run.data.trigger} / {run.data.status} / Mapping{" "}
+          {run.data.mappingMode === "fixture"
+            ? "offline"
+            : (run.data.mappingMode ?? "unavailable")}{" "}
+          / Summary {run.data.summaryProvider ?? "unavailable"}
+        </p>
+      )}
+      {d.report && <Changes report={d.report} />}
       <div className="metrics">
         <Metric
           title="Total products"

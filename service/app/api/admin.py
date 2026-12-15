@@ -3,16 +3,15 @@ from typing import Annotated, Literal
 from uuid import UUID
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from fastapi import APIRouter, Depends
-from pydantic import AfterValidator, Field
-from sqlalchemy import func, select, update
-from sqlalchemy.exc import IntegrityError
-
 from app import models as m
 from app import schemas as s
 from app.adapters.registry import descriptor
 from app.config import settings
 from app.dependencies import Paging, require
+from fastapi import APIRouter, Depends
+from pydantic import AfterValidator, Field
+from sqlalchemy import func, select, update
+from sqlalchemy.exc import IntegrityError
 
 from .auth import DB, Actor, Email, Identity, Password, fail, hasher, revoke
 
@@ -158,7 +157,7 @@ def platform_settings(user: Admin) -> PlatformSettings:
     return PlatformSettings(
         mode=settings.app_mode,
         session_ttl_seconds=settings.session_ttl_seconds,
-        scheduler_enabled=False,
+        scheduler_enabled=settings.scheduler_enabled,
     )
 
 
@@ -224,6 +223,12 @@ def patch(id: str, body: EditClient, user: Admin, db: DB) -> Tenant:
         by_alias=False, exclude_none=True, exclude={"status"}
     ).items():
         setattr(row, key, value)
+    if body.timezone and row.settings.get("analysis_frequency") == "daily":
+        from datetime import UTC
+
+        from app.jobs.timing import reschedule
+
+        reschedule(row, datetime.now(UTC))
     if body.status == "disabled":
         row.status = "disabled"
         revoke(db, select(m.Membership.user_id).filter_by(client_id=id))

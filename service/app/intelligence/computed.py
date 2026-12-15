@@ -76,6 +76,10 @@ class ComputedPipeline(Pipeline):
         self.series, self.report.quality = load_sales(
             self.db, self.ctx, self.cut, self.products
         )
+        if self.run.trigger == "scheduled" and not self.report.sync_id:
+            self.report.warnings.append(
+                "Pre-analysis sync disabled. Using the saved synchronization snapshot."
+            )
         self.start = date.fromisoformat(self.report.quality["start"])
         self.related = defaultdict(list)
         self.measured = defaultdict(list)

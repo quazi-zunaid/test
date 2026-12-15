@@ -79,5 +79,5 @@ def dashboard(ctx: Context, db: DB) -> s.Dashboard:
         kpis=kpis,
         coverage=counts(ctx, db),
         summary=summary,
-        next_scheduled_run_at=None,
+        next_scheduled_run_at=db.get(m.Client, ctx.id).settings.get("schedule_next"),
     )

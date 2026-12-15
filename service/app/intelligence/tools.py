@@ -95,6 +95,20 @@ class ReadTools:
             rows = [self.rows[sku]]
         elif re.search(r"\b[A-Za-z]+-\d+\b", question):
             return "get_sku_forecast", ["No matching SKU in this run."], []
+        if not sku and any(
+            k in lower for k in ("exposure", "sales at risk", "revenue at risk")
+        ):
+            amounts = [r.revenue_at_risk for r in rows if r.revenue_at_risk is not None]
+            currencies = {r.currency for r in rows}
+            if len(currencies) != 1 or not amounts:
+                return "list_risks", ["Gross sales exposure unavailable."], []
+            return (
+                "list_risks",
+                [
+                    f"Estimated gross sales exposure {rows[0].currency} {sum(amounts):.2f} across {len(amounts)} priced SKUs. {len(rows) - len(amounts)} unavailable."
+                ],
+                [],
+            )
         scenario = any(
             w in lower
             for w in [
@@ -139,7 +153,7 @@ class ReadTools:
                 ],
                 rows,
             )
-        if any(k in lower for k in ("accur", "wape", "backtest", "error")):
+        if any(k in lower for k in ("accur", "wape", "backtest", "error", "reliab")):
             stats = (
                 self.snapshot(sku)["method"]["evaluation"]
                 if sku
@@ -186,6 +200,10 @@ class ReadTools:
             event = next((e for e in self.events if e.name.casefold() in lower), None)
             if event:
                 rows = [r for r in rows if event.id in r.event_ids]
+            elif "sufficient" in lower:
+                rows = [r for r in rows if r.risk == "low" and r.restock_qty == 0]
+            elif "immediate" in lower:
+                rows = [r for r in rows if r.risk == "critical"]
             elif any(w in lower for w in ("run out", "stockout", "shortage")):
                 rows = [r for r in rows if r.shortage_qty]
             rows.sort(

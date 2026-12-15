@@ -6,13 +6,12 @@ from zoneinfo import ZoneInfo
 
 import httpx
 import httpx2
-from openai import AsyncOpenAI
-
 from app import models as m
 from app.config import settings
 from app.integrations import llm
 from app.intelligence import discovery, mapping, orchestrator
 from app.intelligence.pipeline import Pipeline
+from openai import AsyncOpenAI
 
 base = "/clients/demo-commerce/"
 
@@ -126,9 +125,8 @@ def test_degraded(client, monkeypatch):
     assert client.get(base + "runs/run-1").status_code == 404
 
 
-def test_sdk_workflow(client, monkeypatch):
+def sdk_transport(monkeypatch, today):
     enable(monkeypatch)
-    today = datetime.now(ZoneInfo("Asia/Kolkata")).date()
     day = today + timedelta(days=7)
     prior = date(day.year - 1, 1, 2)
     seen = []
@@ -192,7 +190,7 @@ def test_sdk_workflow(client, monkeypatch):
                     "eventId": source["eventId"],
                     "matches": [
                         {
-                            "sku": "LED-001",
+                            "sku": source["products"][0]["sku"],
                             "relevance": "high",
                             "reason": "Decorative lighting",
                         }
@@ -244,9 +242,16 @@ def test_sdk_workflow(client, monkeypatch):
         )
 
     monkeypatch.setattr(llm, "get_llm_client", sdk)
+    return seen
+
+
+def test_sdk_workflow(client, monkeypatch):
+    today = datetime.now(ZoneInfo("Asia/Kolkata")).date()
+    prior = date((today + timedelta(days=7)).year - 1, 1, 2)
+    seen = sdk_transport(monkeypatch, today)
     run, report = start(client)
     assert run["status"] == "completed", report["warnings"]
-    assert len(seen) == 7 and "999999" not in str(report)
+    assert len(seen) == 8 and "999999" not in str(report)
     assert run["sourceMode"] == "fixture" and report["discoveryMode"] == "live"
     event = next(e for e in report["events"] if e["name"] == "Lantern Night")
     assert event["verified"] and event["historicalOccurrences"][0]["startDate"] == str(
@@ -295,3 +300,57 @@ def test_degraded_summary_keeps_facts(client, monkeypatch):
     (row,) = client.get(base + "recommendations?runId=" + run["runId"]).json()["items"]
     assert str(row["restockQty"]) in report["summary"]["actions"][0]["reason"]
     assert "Using deterministic summary" in report["warnings"]
+
+
+def test_computed_sdk_batches(browser, db, monkeypatch):
+    from app.fixtures import fixture
+    from test_saas import tenant
+
+    path = tenant(browser, db, monkeypatch)
+    payload = {
+        "expectedRevision": 0,
+        "adapterType": "synthetic",
+        "config": {
+            "historyYears": 1,
+            "referenceDate": "2027-01-01",
+            "productCount": 100,
+        },
+    }
+    assert browser.put(path + "/integration", json=payload).is_success
+    for op in ("validate", "activate"):
+        assert browser.post(
+            path + "/integration/" + op, json={"configRevision": 1}
+        ).is_success
+    assert browser.post(path + "/sync", json=fixture("sync-request")).is_success
+    calls = sdk_transport(monkeypatch, date(2027, 1, 1))
+    rid = browser.post(path + "/runs", json={"horizonDays": 90}).json()["runId"]
+    report = browser.get(path + "/runs/" + rid + "/report").json()
+    assert calls == ["call_" + step["tool"] for step in report["steps"]]
+    assert all(step["driver"] == "openai" for step in report["steps"])
+    assert len(calls) == 8 and len(report["steps"]) == 8 and not report["warnings"], (
+        report["warnings"]
+    )
+    assert (
+        report["calculationMode"] == "computed"
+        and report["commerceMode"] == "synthetic"
+    )
+    assert (
+        report["summaryProvider"] == "openai_top15"
+        and len(report["summary"]["actions"]) == 100
+    )
+    batches = report["steps"][2]["result"]["batches"]
+    assert len(batches) == 4 and all(
+        len(b["skus"]) == 50 and b["status"] == "completed" for b in batches
+    )
+    assert len(set(batches[0]["skus"] + batches[1]["skus"])) == 100
+    assert (
+        sum(c["operation"] == "web_search" for c in report["steps"][1]["providerCalls"])
+        == 3
+    )
+    assert browser.get(path + "/recommendations").json()["total"] == 100
+    assert "999999" not in str(report)
+    dashboard = browser.get(path + "/dashboard").json()
+    reply = browser.post(
+        path + "/chat", json={"question": "What is my estimated gross sales exposure?"}
+    ).json()
+    assert dashboard["kpis"]["revenueAtRisk"] in reply["answer"]

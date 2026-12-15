@@ -9,6 +9,7 @@ from app.adapters.factory import get_adapter
 from app.adapters.registry import Descriptor, Registry, catalog, configure, descriptor
 from app.config import settings
 from app.dependencies import DB, MemberContext, require
+from app.jobs.timing import reschedule
 from fastapi import APIRouter
 from pydantic import Field, SecretStr
 from sqlalchemy import select
@@ -139,6 +140,12 @@ def save(ctx: MemberContext, db: DB, user: Actor, body: Save) -> Integration:
     row.config = body.config
     c.adapter_type = row.adapter_type = body.adapter_type
     c.status = "draft"
+    if c.settings.get("analysis_frequency") == "daily":
+        c.settings = {
+            **c.settings,
+            "analysis_frequency": "manual",
+            "schedule_next": None,
+        }
     row.status = "configured"
     row.config_revision += 1
     row.last_sync_at = row.synced_revision = None
@@ -285,6 +292,12 @@ def validate(ctx: MemberContext, db: DB, user: Actor, body: Revision) -> Validat
     status = "validated" if ok else "failed"
     if not ok or row.status != "active":
         c.status = "draft"
+        if c.settings.get("analysis_frequency") == "daily":
+            c.settings = {
+                **c.settings,
+                "analysis_frequency": "manual",
+                "schedule_next": None,
+            }
         row.status = "validated" if ok else "configured"
     row.validated_revision = row.config_revision if ok else None
     row.validated_at = datetime.now(UTC)
@@ -335,8 +348,14 @@ class Preferences(s.Model):
     order_multiple: s.Qty | None = Field(None, ge=1, le=10000)
     inventory_freshness_days: s.Qty | None = Field(None, ge=1, le=365)
     safety_stock_policy: Literal["fixed", "days", "manual"] | None = None
-    analysis_frequency: Literal["manual"] | None = None
+    analysis_frequency: Literal["manual", "daily"] | None = None
+    execution_time: str | None = Field(None, pattern=r"^([01][0-9]|2[0-3]):[0-5][0-9]$")
+    sync_before_analysis: s.StrictBool | None = None
     event_categories: list[s.EventType] | None = Field(None, max_length=5)
+
+
+class UpdatePreferences(Preferences):
+    request_scheduled_run: s.StrictBool = False
 
 
 class Business(Preferences):
@@ -344,7 +363,7 @@ class Business(Preferences):
     timezone: Timezone
     currency: s.Currency
     forecast_horizon_days: int
-    analysis_frequency: Literal["manual"]
+    analysis_frequency: Literal["manual", "daily"]
     limitations: list[str]
 
 
@@ -356,6 +375,7 @@ def preferences(ctx: MemberContext, db: DB) -> Business:
         "operating_regions": [c.region],
         "forecast_horizon_days": settings.forecast_horizon_days,
         "analysis_frequency": "manual",
+        "sync_before_analysis": True,
     }
     values.update(
         {k: v for k, v in c.settings.items() if k in Preferences.model_fields}
@@ -364,21 +384,61 @@ def preferences(ctx: MemberContext, db: DB) -> Business:
     return Business(
         **values,
         limitations=[
-            "Only the primary region is used. Scheduling is manual.",
+            "Daily schedules use the tenant timezone and require the scheduler service.",
             "The percentage reserve uses safetyStockPct. Manual and days policies require review. Default lead time is an assumption. Event filters are informational.",
         ],
     )
 
 
 @router.patch("/clients/{id}/settings")
-def update(ctx: MemberContext, db: DB, user: Actor, body: Preferences) -> Business:
-    c, _ = locked(db, ctx.id)
-    values = body.model_dump(by_alias=False, exclude_unset=True)
+def update(
+    ctx: MemberContext, db: DB, user: Actor, body: UpdatePreferences
+) -> Business:
+    c, integration = locked(db, ctx.id)
+    values = body.model_dump(
+        by_alias=False, exclude_unset=True, exclude={"request_scheduled_run"}
+    )
     if any(v is None for v in values.values()):
         fail(422, "INPUT")
     for key in ("timezone", "currency", "region"):
         if key in values:
             setattr(c, key, values.pop(key))
     c.settings = {**c.settings, **values}
-    commit(db, user, ctx.id, "settings")
+    now = datetime.now(UTC)
+    daily = c.settings.get("analysis_frequency") == "daily"
+    if daily:
+        if not c.settings.get("execution_time") or integration.config.get("_replay"):
+            fail(
+                422,
+                "INPUT",
+                "Daily analysis requires a local execution time and a configured client.",
+            )
+        if c.status != "active" or integration.status != "active":
+            fail(409, "NOT_ACTIVE")
+        if (
+            not c.settings.get("sync_before_analysis", True)
+            and integration.synced_revision != integration.config_revision
+        ):
+            fail(409, "SYNC_REQUIRED")
+    if {"timezone", "execution_time", "analysis_frequency"} & body.model_fields_set:
+        reschedule(c, now)
+    if body.request_scheduled_run:
+        if not (
+            daily
+            and settings.scheduler_enabled
+            and settings.scheduler_demo_enabled
+            and c.adapter_type == "synthetic"
+        ):
+            fail(403, "DEMO_DISABLED")
+        previous = c.settings.get("last_demo")
+        if previous and now - datetime.fromisoformat(previous) < timedelta(seconds=60):
+            fail(429, "DEMO_LIMIT")
+        c.settings = {
+            **c.settings,
+            "schedule_next": now.isoformat(),
+            "last_demo": now.isoformat(),
+        }
+    commit(
+        db, user, ctx.id, "schedule_demo" if body.request_scheduled_run else "settings"
+    )
     return preferences(ctx, db)

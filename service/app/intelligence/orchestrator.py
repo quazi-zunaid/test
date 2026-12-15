@@ -11,10 +11,9 @@ from app.integrations import llm
 from sqlalchemy import select
 
 from .computed import ComputedPipeline
-from .pipeline import Focus, Pipeline, Step
+from .pipeline import Comparison, Focus, Pipeline, Step
 
-# The catalog snapshot is always taken first. Seven bounded agent turns remain,
-# with an eighth for the final tool output acknowledgement.
+# One bounded model selection per stage. Only the next authorized tool is offered.
 STAGES = [
     ("get_catalog_summary", "sync", 10, "Read active SKUs"),
     ("discover_events", "discovery", 25, "Discover sourced regional events"),
@@ -47,10 +46,30 @@ STAGES = [
 ]
 
 
+def provenance(row):
+    data = row.analysis or {}
+    return {
+        k: data[k]
+        for k in (
+            "commerceMode",
+            "calculationMode",
+            "discoveryMode",
+            "mappingMode",
+            "summaryProvider",
+        )
+        if k in data
+    }
+
+
 def status(row):
     return s.Run(
         run_id=row.id,
-        **{key: getattr(row, key) for key in s.Run.model_fields if key != "run_id"},
+        **{
+            key: getattr(row, key)
+            for key in s.Run.model_fields
+            if key != "run_id" and hasattr(row, key)
+        },
+        **provenance(row),
     )
 
 
@@ -77,11 +96,19 @@ def save(work):
 
 async def execute(work):
     agent = None
+    if settings.app_mode == "live":
+        agent = llm.Agent(
+            work.ctx,
+            "Coordinate inventory analysis. Use each required tool once. Prioritize only verified events. Never supply a client or run identifier.",
+            "Analyze the active catalog for " + work.ctx.region,
+        )
     for name, stage, progress, description in STAGES:
         work.run.stage = stage
         if not save(work):
             raise RuntimeError("Stopped")
         started = perf_counter()
+        requests = []
+        llm.calls.set(requests)
         warnings = len(work.report.warnings)
         args = Focus(eventId=None) if name == "map_event_products" else llm.Empty()
         driver = "server"
@@ -108,6 +135,7 @@ async def execute(work):
                     driver=driver,
                     result_count=0,
                     result={},
+                    provider_calls=requests,
                 )
             )
             raise
@@ -124,26 +152,15 @@ async def execute(work):
                 driver=driver,
                 result_count=count,
                 result=result,
+                provider_calls=requests,
             )
         )
         if not save(work):
             raise RuntimeError("Stopped")
         if agent:
             agent.respond(result)
-        elif name == "get_catalog_summary" and settings.app_mode == "live":
-            agent = llm.Agent(
-                work.ctx,
-                "Coordinate an inventory simulation. Use each required tool once. Prioritize only verified events. Never supply a client or run identifier.",
-                "Analyze the active catalog for "
-                + work.ctx.region
-                + " with categories "
-                + str(result["categories"]),
-            )
-    if agent:
-        try:
-            await agent.choose({}, required=False)
-        except llm.ProviderError:
-            work.report.warnings.append("Final agent acknowledgement unavailable")
+    # The final tool already returns a grounded summary. No free-text completion.
+    llm.calls.set(None)
 
 
 def worker(context: s.ClientContext, run_id: str):
@@ -170,11 +187,21 @@ async def run_analysis(context: s.ClientContext, run_id: str) -> s.Run:
         )
         work = pipeline(context, run, db)
         run.status = "running"
-        run.started_at = datetime.now(UTC)
+        run.started_at = run.started_at or datetime.now(UTC)
         save(work)
         try:
             async with asyncio.timeout(180):
                 await execute(work)
+            if run.trigger == "scheduled":
+                from .changes import compare
+
+                work.report.changes = Comparison.model_validate(
+                    compare(db, run, work.report, work.rows)
+                )
+                if not work.rows or all(r.forecast_qty is None for r in work.rows):
+                    work.report.warnings.append(
+                        "Insufficient eligible history for scheduled forecasts."
+                    )
             run.stage = "done"
             run.progress = 100
             run.status = "partial" if work.report.warnings else "completed"

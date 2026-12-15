@@ -2991,7 +2991,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/Preferences"
+                "$ref": "#/components/schemas/UpdatePreferences"
               }
             }
           }
@@ -6027,6 +6027,84 @@
             ],
             "title": "Discoverymode"
           },
+          "syncId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "\\S"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Syncid"
+          },
+          "configRevision": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Configrevision"
+          },
+          "region": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Region"
+          },
+          "timezone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Timezone"
+          },
+          "currency": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Currency"
+          },
+          "changes": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Comparison"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "summaryProvider": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Summaryprovider"
+          },
           "mockAnalytics": {
             "type": "boolean",
             "title": "Mockanalytics",
@@ -6378,8 +6456,34 @@
           },
           "analysisFrequency": {
             "type": "string",
-            "const": "manual",
+            "enum": [
+              "manual",
+              "daily"
+            ],
             "title": "Analysisfrequency"
+          },
+          "executionTime": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Executiontime"
+          },
+          "syncBeforeAnalysis": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Syncbeforeanalysis"
           },
           "eventCategories": {
             "anyOf": [
@@ -6675,6 +6779,81 @@
           "lastSyncAt"
         ],
         "title": "Client"
+      },
+      "Comparison": {
+        "properties": {
+          "previousRunId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previousrunid"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "newRisks": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Newrisks"
+          },
+          "newCritical": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Newcritical"
+          },
+          "resolved": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Resolved"
+          },
+          "restock": {
+            "items": {
+              "$ref": "#/components/schemas/RecommendationChange"
+            },
+            "type": "array",
+            "title": "Restock"
+          },
+          "deadlines": {
+            "items": {
+              "$ref": "#/components/schemas/RecommendationChange"
+            },
+            "type": "array",
+            "title": "Deadlines"
+          },
+          "exposureDelta": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exposuredelta"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "Comparison"
       },
       "Counts": {
         "properties": {
@@ -8812,218 +8991,6 @@
         ],
         "title": "PlatformSettings"
       },
-      "Preferences": {
-        "properties": {
-          "region": {
-            "anyOf": [
-              {
-                "type": "string",
-                "pattern": "^[A-Z]{2}(-[A-Z0-9]{1,8})?$"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Region"
-          },
-          "country": {
-            "anyOf": [
-              {
-                "type": "string",
-                "pattern": "^[A-Z]{2}$"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Country"
-          },
-          "operatingRegions": {
-            "anyOf": [
-              {
-                "items": {
-                  "type": "string",
-                  "pattern": "^[A-Z]{2}(-[A-Z0-9]{1,8})?$"
-                },
-                "type": "array",
-                "maxItems": 25,
-                "minItems": 1
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Operatingregions"
-          },
-          "timezone": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Timezone"
-          },
-          "currency": {
-            "anyOf": [
-              {
-                "type": "string",
-                "pattern": "^[A-Z]{3}$"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Currency"
-          },
-          "historyYears": {
-            "anyOf": [
-              {
-                "type": "integer",
-                "maximum": 3.0,
-                "minimum": 1.0
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Historyyears"
-          },
-          "forecastHorizonDays": {
-            "anyOf": [
-              {
-                "type": "integer",
-                "maximum": 180.0,
-                "minimum": 1.0
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Forecasthorizondays"
-          },
-          "defaultSupplierLeadTimeDays": {
-            "anyOf": [
-              {
-                "type": "integer",
-                "maximum": 365.0,
-                "minimum": 0.0
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Defaultsupplierleadtimedays"
-          },
-          "safetyStockPct": {
-            "anyOf": [
-              {
-                "type": "integer",
-                "maximum": 100.0,
-                "minimum": 0.0
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Safetystockpct"
-          },
-          "procurementBufferDays": {
-            "anyOf": [
-              {
-                "type": "integer",
-                "maximum": 90.0,
-                "minimum": 0.0
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Procurementbufferdays"
-          },
-          "orderMultiple": {
-            "anyOf": [
-              {
-                "type": "integer",
-                "maximum": 10000.0,
-                "minimum": 1.0
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Ordermultiple"
-          },
-          "inventoryFreshnessDays": {
-            "anyOf": [
-              {
-                "type": "integer",
-                "maximum": 365.0,
-                "minimum": 1.0
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Inventoryfreshnessdays"
-          },
-          "safetyStockPolicy": {
-            "anyOf": [
-              {
-                "type": "string",
-                "enum": [
-                  "fixed",
-                  "days",
-                  "manual"
-                ]
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Safetystockpolicy"
-          },
-          "analysisFrequency": {
-            "anyOf": [
-              {
-                "type": "string",
-                "const": "manual"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Analysisfrequency"
-          },
-          "eventCategories": {
-            "anyOf": [
-              {
-                "items": {
-                  "type": "string",
-                  "enum": [
-                    "festival",
-                    "sports",
-                    "season",
-                    "commercial",
-                    "other"
-                  ]
-                },
-                "type": "array",
-                "maxItems": 5
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Eventcategories"
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "title": "Preferences"
-      },
       "Product": {
         "properties": {
           "clientId": {
@@ -9579,6 +9546,44 @@
         ],
         "title": "Recommendation"
       },
+      "RecommendationChange": {
+        "properties": {
+          "sku": {
+            "type": "string",
+            "title": "Sku"
+          },
+          "from": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "From"
+          },
+          "to": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "To"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "sku",
+          "from",
+          "to"
+        ],
+        "title": "RecommendationChange"
+      },
       "RecommendationDetail": {
         "properties": {
           "method": {
@@ -9714,6 +9719,65 @@
       },
       "Run": {
         "properties": {
+          "commerceMode": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "kibo",
+                  "synthetic"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Commercemode"
+          },
+          "calculationMode": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Calculationmode"
+          },
+          "discoveryMode": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Discoverymode"
+          },
+          "mappingMode": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mappingmode"
+          },
+          "summaryProvider": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Summaryprovider"
+          },
           "runId": {
             "type": "string",
             "minLength": 1,
@@ -9903,6 +9967,65 @@
       },
       "RunSummary": {
         "properties": {
+          "commerceMode": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "kibo",
+                  "synthetic"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Commercemode"
+          },
+          "calculationMode": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Calculationmode"
+          },
+          "discoveryMode": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Discoverymode"
+          },
+          "mappingMode": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mappingmode"
+          },
+          "summaryProvider": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Summaryprovider"
+          },
           "runId": {
             "type": "string",
             "minLength": 1,
@@ -10078,6 +10201,107 @@
       },
       "Scheduler": {
         "properties": {
+          "serviceEnabled": {
+            "type": "boolean",
+            "title": "Serviceenabled",
+            "default": false
+          },
+          "demoAllowed": {
+            "type": "boolean",
+            "title": "Demoallowed",
+            "default": false
+          },
+          "frequency": {
+            "type": "string",
+            "enum": [
+              "manual",
+              "daily"
+            ],
+            "title": "Frequency",
+            "default": "manual"
+          },
+          "executionTime": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Executiontime"
+          },
+          "syncBeforeAnalysis": {
+            "type": "boolean",
+            "title": "Syncbeforeanalysis",
+            "default": true
+          },
+          "lastSuccessAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lastsuccessat"
+          },
+          "lastFailure": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lastfailure"
+          },
+          "lastSyncAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lastsyncat"
+          },
+          "runId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "\\S"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Runid"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "queued",
+                  "running",
+                  "completed",
+                  "partial",
+                  "failed"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
+          },
           "enabled": {
             "type": "boolean",
             "title": "Enabled"
@@ -10219,6 +10443,16 @@
             "additionalProperties": true,
             "type": "object",
             "title": "Result"
+          },
+          "providerCalls": {
+            "items": {
+              "additionalProperties": {
+                "type": "string"
+              },
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Providercalls"
           }
         },
         "additionalProperties": false,
@@ -10432,6 +10666,15 @@
       },
       "SyncMetrics": {
         "properties": {
+          "trigger": {
+            "type": "string",
+            "enum": [
+              "manual",
+              "scheduled"
+            ],
+            "title": "Trigger",
+            "default": "manual"
+          },
           "progress": {
             "type": "integer",
             "maximum": 100.0,
@@ -10718,6 +10961,249 @@
           "resultCount"
         ],
         "title": "Trace"
+      },
+      "UpdatePreferences": {
+        "properties": {
+          "region": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[A-Z]{2}(-[A-Z0-9]{1,8})?$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Region"
+          },
+          "country": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[A-Z]{2}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Country"
+          },
+          "operatingRegions": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string",
+                  "pattern": "^[A-Z]{2}(-[A-Z0-9]{1,8})?$"
+                },
+                "type": "array",
+                "maxItems": 25,
+                "minItems": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Operatingregions"
+          },
+          "timezone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Timezone"
+          },
+          "currency": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[A-Z]{3}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Currency"
+          },
+          "historyYears": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 3.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Historyyears"
+          },
+          "forecastHorizonDays": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 180.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Forecasthorizondays"
+          },
+          "defaultSupplierLeadTimeDays": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 365.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Defaultsupplierleadtimedays"
+          },
+          "safetyStockPct": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 100.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Safetystockpct"
+          },
+          "procurementBufferDays": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 90.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Procurementbufferdays"
+          },
+          "orderMultiple": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 10000.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ordermultiple"
+          },
+          "inventoryFreshnessDays": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 365.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Inventoryfreshnessdays"
+          },
+          "safetyStockPolicy": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "fixed",
+                  "days",
+                  "manual"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Safetystockpolicy"
+          },
+          "analysisFrequency": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "manual",
+                  "daily"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Analysisfrequency"
+          },
+          "executionTime": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Executiontime"
+          },
+          "syncBeforeAnalysis": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Syncbeforeanalysis"
+          },
+          "eventCategories": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "festival",
+                    "sports",
+                    "season",
+                    "commercial",
+                    "other"
+                  ]
+                },
+                "type": "array",
+                "maxItems": 5
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Eventcategories"
+          },
+          "requestScheduledRun": {
+            "type": "boolean",
+            "title": "Requestscheduledrun",
+            "default": false
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "UpdatePreferences"
       },
       "Validation": {
         "properties": {

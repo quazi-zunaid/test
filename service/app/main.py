@@ -42,7 +42,10 @@ async def lifespan(app):
             auth.bootstrap(db)
             db.execute(
                 update(SyncJob)
-                .where(SyncJob.status.in_(["queued", "running"]))
+                .where(
+                    SyncJob.status.in_(["queued", "running"]),
+                    SyncJob.metrics["trigger"].astext.is_distinct_from("scheduled"),
+                )
                 .values(
                     status="failed",
                     ended_at=datetime.now(UTC),
@@ -55,7 +58,11 @@ async def lifespan(app):
             )
             db.execute(
                 update(Run)
-                .where(Run.analysis.is_not(None), Run.status.in_(["queued", "running"]))
+                .where(
+                    Run.trigger == "manual",
+                    Run.analysis.is_not(None),
+                    Run.status.in_(["queued", "running"]),
+                )
                 .values(
                     status="failed",
                     ended_at=datetime.now(UTC),

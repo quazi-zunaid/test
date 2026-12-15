@@ -1,14 +1,13 @@
 from uuid import uuid4
 
 import pytest
-from fastapi.testclient import TestClient
-from sqlalchemy import text
-
 from app.config import settings
 from app.db import Session, engine, get_db
 from app.fixtures.seed import seed
 from app.main import app
 from app.models import Base
+from fastapi.testclient import TestClient
+from sqlalchemy import text
 
 
 @pytest.fixture(scope="session")
@@ -25,6 +24,8 @@ def connection():
 @pytest.fixture
 def db(connection, monkeypatch):
     monkeypatch.setattr(settings, "app_mode", "fixture")
+    monkeypatch.setattr(settings, "scheduler_enabled", False)
+    monkeypatch.setattr(settings, "scheduler_demo_enabled", False)
     monkeypatch.setattr(settings, "synthetic_intelligence_enabled", False)
     from app.api.auth import attempts
 
@@ -61,10 +62,9 @@ def browser(db):
 
 @pytest.fixture
 def client(browser, db):
-    from fastapi import Response
-
     from app import models as m
     from app.api.auth import dummy, rotate
+    from fastapi import Response
 
     user = m.User(email="tests@example.test", password_hash=dummy)
     db.add(user)
