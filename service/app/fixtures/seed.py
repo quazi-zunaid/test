@@ -24,7 +24,7 @@ def seed(db: Session):
         if not db.get(m.Client, client.id):
             db.add(m.Client(**values, settings={}))
     db.flush()
-    if settings.app_mode != "fixture":
+    if settings.app_mode != "fixture" and not settings.synthetic_intelligence_enabled:
         return
 
     def save(row):
@@ -61,6 +61,8 @@ def seed(db: Session):
                     **shipment.model_dump(by_alias=False),
                 )
             )
+    if settings.app_mode != "fixture":
+        return
     run = s.Run.model_validate(fixture("run"))
     save(m.Run(id=run.run_id, **run.model_dump(by_alias=False, exclude={"run_id"})))
     for event in s.Page[s.Event].model_validate(fixture("events")).items:

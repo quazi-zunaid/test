@@ -44,7 +44,17 @@ def test_post(client, name):
     result = client.post(path, json=fixture(name + "-request"))
     if name == "chat":
         assert result.status_code == 200
-        assert result.json() == fixture("chat")
+        payload = s.ChatResponse.model_validate(result.json())
+        assert (
+            payload.evidence[0].sku == "LED-001"
+            and payload.tool_calls
+            and "1800" in payload.answer
+        )
+    elif name == "run":
+        assert result.status_code == 202
+        queued = s.RunQueued.model_validate(result.json())
+        assert queued.status == "queued" and queued.run_id != "run-1"
+        assert client.get(path + "/" + queued.run_id).json()["status"] == "completed"
     else:
         assert result.status_code == 202
         assert result.json() == fixture(name + "-queued")

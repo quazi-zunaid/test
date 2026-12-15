@@ -25,8 +25,14 @@ def connection():
 @pytest.fixture
 def db(connection, monkeypatch):
     monkeypatch.setattr(settings, "app_mode", "fixture")
+    monkeypatch.setattr(settings, "synthetic_intelligence_enabled", False)
     savepoint = connection.begin_nested()
     with Session(bind=connection, join_transaction_mode="create_savepoint") as db:
+        from contextlib import nullcontext
+
+        from app.intelligence import orchestrator
+
+        monkeypatch.setattr(orchestrator, "Session", lambda: nullcontext(db))
         yield db
     savepoint.rollback()
 

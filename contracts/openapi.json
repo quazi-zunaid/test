@@ -1222,6 +1222,109 @@
         }
       }
     },
+    "/clients/{id}/runs/{runId}/report": {
+      "get": {
+        "tags": [
+          "runs"
+        ],
+        "summary": "Report",
+        "operationId": "report_clients__id__runs__runId__report_get",
+        "parameters": [
+          {
+            "name": "runId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "\\S",
+              "title": "Runid"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Analysis"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "501": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not Implemented"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        }
+      }
+    },
     "/clients/{id}/scheduler": {
       "get": {
         "tags": [
@@ -1996,6 +2099,102 @@
   },
   "components": {
     "schemas": {
+      "Action": {
+        "properties": {
+          "recommendationId": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\S",
+            "title": "Recommendationid"
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\S",
+            "title": "Reason"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "recommendationId",
+          "reason"
+        ],
+        "title": "Action"
+      },
+      "Analysis": {
+        "properties": {
+          "runId": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\S",
+            "title": "Runid"
+          },
+          "horizonDays": {
+            "type": "integer",
+            "title": "Horizondays"
+          },
+          "discoveryMode": {
+            "type": "string",
+            "enum": [
+              "fixture",
+              "live"
+            ],
+            "title": "Discoverymode"
+          },
+          "mockAnalytics": {
+            "type": "boolean",
+            "title": "Mockanalytics",
+            "default": true
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Warnings"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/Step"
+            },
+            "type": "array",
+            "title": "Steps"
+          },
+          "events": {
+            "items": {
+              "$ref": "#/components/schemas/Event"
+            },
+            "type": "array",
+            "title": "Events"
+          },
+          "mappings": {
+            "items": {
+              "$ref": "#/components/schemas/EventProduct"
+            },
+            "type": "array",
+            "title": "Mappings"
+          },
+          "summary": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Summary"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "runId",
+          "horizonDays",
+          "discoveryMode"
+        ],
+        "title": "Analysis"
+      },
       "ChatRequest": {
         "properties": {
           "question": {
@@ -2423,6 +2622,64 @@
           "historicalOccurrences"
         ],
         "title": "Event"
+      },
+      "EventProduct": {
+        "properties": {
+          "clientId": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\S",
+            "title": "Clientid"
+          },
+          "eventId": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\S",
+            "title": "Eventid"
+          },
+          "sku": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\S",
+            "title": "Sku"
+          },
+          "relevance": {
+            "type": "string",
+            "enum": [
+              "high",
+              "medium",
+              "low"
+            ],
+            "title": "Relevance"
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\S",
+            "title": "Reason"
+          },
+          "evidenceStatus": {
+            "type": "string",
+            "enum": [
+              "hypothesis",
+              "supported",
+              "unsupported",
+              "insufficient"
+            ],
+            "title": "Evidencestatus"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "clientId",
+          "eventId",
+          "sku",
+          "relevance",
+          "reason",
+          "evidenceStatus"
+        ],
+        "title": "EventProduct"
       },
       "Evidence": {
         "properties": {
@@ -4111,6 +4368,84 @@
         ],
         "title": "Source"
       },
+      "Step": {
+        "properties": {
+          "tool": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\S",
+            "title": "Tool"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "queued",
+              "running",
+              "completed",
+              "partial",
+              "failed"
+            ],
+            "title": "Status"
+          },
+          "durationMs": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Durationms"
+          },
+          "resultCount": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Resultcount"
+          },
+          "stage": {
+            "type": "string",
+            "enum": [
+              "queued",
+              "sync",
+              "discovery",
+              "mapping",
+              "forecast",
+              "inventory",
+              "summary",
+              "done"
+            ],
+            "title": "Stage"
+          },
+          "progress": {
+            "type": "integer",
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Progress"
+          },
+          "driver": {
+            "type": "string",
+            "enum": [
+              "server",
+              "openai",
+              "fallback"
+            ],
+            "title": "Driver"
+          },
+          "result": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Result"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "tool",
+          "status",
+          "durationMs",
+          "resultCount",
+          "stage",
+          "progress",
+          "driver",
+          "result"
+        ],
+        "title": "Step"
+      },
       "StockPoint": {
         "properties": {
           "date": {
@@ -4130,6 +4465,28 @@
           "projectedAvailableQty"
         ],
         "title": "StockPoint"
+      },
+      "Summary": {
+        "properties": {
+          "summary": {
+            "type": "string",
+            "title": "Summary"
+          },
+          "actions": {
+            "items": {
+              "$ref": "#/components/schemas/Action"
+            },
+            "type": "array",
+            "title": "Actions"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "summary",
+          "actions"
+        ],
+        "title": "Summary"
       },
       "SyncJob": {
         "properties": {

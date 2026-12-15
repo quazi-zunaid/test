@@ -175,6 +175,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/clients/{id}/runs/{runId}/report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Report */
+        get: operations["report_clients__id__runs__runId__report_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/clients/{id}/scheduler": {
         parameters: {
             query?: never;
@@ -281,6 +298,39 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** Action */
+        Action: {
+            /** Recommendationid */
+            recommendationId: string;
+            /** Reason */
+            reason: string;
+        };
+        /** Analysis */
+        Analysis: {
+            /** Runid */
+            runId: string;
+            /** Horizondays */
+            horizonDays: number;
+            /**
+             * Discoverymode
+             * @enum {string}
+             */
+            discoveryMode: "fixture" | "live";
+            /**
+             * Mockanalytics
+             * @default true
+             */
+            mockAnalytics: boolean;
+            /** Warnings */
+            warnings?: string[];
+            /** Steps */
+            steps?: components["schemas"]["Step"][];
+            /** Events */
+            events?: components["schemas"]["Event"][];
+            /** Mappings */
+            mappings?: components["schemas"]["EventProduct"][];
+            summary?: components["schemas"]["Summary"] | null;
+        };
         /** ChatRequest */
         ChatRequest: {
             /** Question */
@@ -406,6 +456,27 @@ export interface components {
             sources: components["schemas"]["Source"][];
             /** Historicaloccurrences */
             historicalOccurrences: components["schemas"]["Occurrence"][];
+        };
+        /** EventProduct */
+        EventProduct: {
+            /** Clientid */
+            clientId: string;
+            /** Eventid */
+            eventId: string;
+            /** Sku */
+            sku: string;
+            /**
+             * Relevance
+             * @enum {string}
+             */
+            relevance: "high" | "medium" | "low";
+            /** Reason */
+            reason: string;
+            /**
+             * Evidencestatus
+             * @enum {string}
+             */
+            evidenceStatus: "hypothesis" | "supported" | "unsupported" | "insufficient";
         };
         /** Evidence */
         Evidence: {
@@ -892,6 +963,36 @@ export interface components {
              */
             retrievedAt: string;
         };
+        /** Step */
+        Step: {
+            /** Tool */
+            tool: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "queued" | "running" | "completed" | "partial" | "failed";
+            /** Durationms */
+            durationMs: number;
+            /** Resultcount */
+            resultCount: number;
+            /**
+             * Stage
+             * @enum {string}
+             */
+            stage: "queued" | "sync" | "discovery" | "mapping" | "forecast" | "inventory" | "summary" | "done";
+            /** Progress */
+            progress: number;
+            /**
+             * Driver
+             * @enum {string}
+             */
+            driver: "server" | "openai" | "fallback";
+            /** Result */
+            result: {
+                [key: string]: unknown;
+            };
+        };
         /** StockPoint */
         StockPoint: {
             /**
@@ -901,6 +1002,13 @@ export interface components {
             date: string;
             /** Projectedavailableqty */
             projectedAvailableQty: number;
+        };
+        /** Summary */
+        Summary: {
+            /** Summary */
+            summary: string;
+            /** Actions */
+            actions: components["schemas"]["Action"][];
         };
         /** SyncJob */
         SyncJob: {
@@ -1778,6 +1886,83 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Run"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    report_clients__id__runs__runId__report_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                runId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Analysis"];
                 };
             };
             /** @description Bad Request */

@@ -12,6 +12,7 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=ROOT / ".env", extra="ignore")
     database_url: SecretStr = Field()
     app_mode: Literal["fixture", "live"] = "fixture"
+    synthetic_intelligence_enabled: bool = False
     cors_origins: list[str] = ["http://localhost:3000"]
     openai_api_key: SecretStr = SecretStr("")
     openai_model: str = ""

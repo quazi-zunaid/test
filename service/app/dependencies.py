@@ -34,7 +34,7 @@ Context = Annotated[s.ClientContext, Depends(resolve_client)]
 
 def replay(ctx):
     return (
-        settings.app_mode == "fixture"
+        (settings.app_mode == "fixture" or settings.synthetic_intelligence_enabled)
         and ctx.id == "demo-commerce"
         and ctx.adapter_type == "synthetic"
     )
@@ -51,7 +51,11 @@ def require_replay(ctx):
 
 def scoped(ctx, table):
     stmt = select(table).where(table.client_id == ctx.id)
-    # No live adapter writes exist in Stage 0. Hide replay rows even after mode changes.
+    if table is m.Run:
+        provider_run = table.id.startswith("providers-")
+        stmt = stmt.where(
+            provider_run if settings.app_mode == "live" else ~provider_run
+        )
     return stmt if replay(ctx) else stmt.where(False)
 
 
@@ -60,8 +64,10 @@ def resolve_run(ctx, db, run_id):
     if run_id is not None:
         return require(db.scalar(stmt.where(m.Run.id == run_id)))
     return db.scalar(
-        stmt.where(m.Run.status == "completed").order_by(
-            m.Run.ended_at.desc().nulls_last(), m.Run.id.desc()
+        stmt.where(m.Run.status.in_(["completed", "partial"])).order_by(
+            (m.Run.id == "run-1").asc(),
+            m.Run.ended_at.desc().nulls_last(),
+            m.Run.id.desc(),
         )
     )
 

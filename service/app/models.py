@@ -357,6 +357,7 @@ class Run(Base):
     progress = Column(Integer, nullable=False)
     started_at = Column(DateTime(timezone=True))
     ended_at = Column(DateTime(timezone=True))
+    analysis = Column(JSONB(none_as_null=True))
     trace = Column(JSONB(none_as_null=True), nullable=False)
     error = Column(JSONB(none_as_null=True))
     __table_args__ = (

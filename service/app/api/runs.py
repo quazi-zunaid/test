@@ -1,7 +1,12 @@
-from fastapi import APIRouter
+from datetime import datetime
+from uuid import uuid4
+from zoneinfo import ZoneInfo
+
+from fastapi import APIRouter, BackgroundTasks
 
 from app import models as m
 from app import schemas as s
+from app.config import settings
 from app.dependencies import (
     DB,
     Context,
@@ -9,22 +14,54 @@ from app.dependencies import (
     check_idle,
     fail,
     replay,
+    require,
     resolve_run,
     scoped,
 )
-from app.fixtures import fixture
+from app.intelligence import orchestrator
+from app.intelligence.pipeline import Analysis
 
 router = APIRouter(prefix="/clients/{id}")
 
 
 @router.post("/runs", status_code=202)
-def start_run(ctx: Context, db: DB, body: s.RunRequest) -> s.RunQueued:
-    if body.as_of and not replay(ctx):
+def start_run(
+    ctx: Context, db: DB, body: s.RunRequest, tasks: BackgroundTasks
+) -> s.RunQueued:
+    offline = settings.app_mode == "fixture"
+    if body.as_of and not (offline and replay(ctx)):
         fail(400, "INVALID_AS_OF", "Only fixture replay accepts asOf")
     check_idle(ctx, db)
-    queued = s.RunQueued.model_validate(fixture("run-queued"))
-    resolve_run(ctx, db, queued.run_id)
-    return queued
+    run_id = ("simulation-" if offline else "providers-") + uuid4().hex
+    as_of = (
+        (body.as_of or settings.demo_as_of)
+        if offline
+        else datetime.now(ZoneInfo(ctx.timezone)).date()
+    )
+    report = Analysis(
+        run_id=run_id,
+        horizon_days=body.horizon_days
+        if "horizon_days" in body.model_fields_set
+        else settings.forecast_horizon_days,
+        discovery_mode=settings.app_mode,
+    )
+    db.add(
+        m.Run(
+            client_id=ctx.id,
+            id=run_id,
+            status="queued",
+            stage="queued",
+            progress=0,
+            trigger="manual",
+            source_mode="fixture",
+            as_of=as_of,
+            trace=[],
+            analysis=report.model_dump(mode="json"),
+        )
+    )
+    db.commit()
+    tasks.add_task(orchestrator.run_analysis, ctx, run_id)
+    return s.RunQueued(run_id=run_id, client_id=ctx.id, status="queued")
 
 
 def summary(row):
@@ -40,23 +77,22 @@ def summary(row):
 @router.get("/runs")
 def runs(ctx: Context, db: DB, page: Paging) -> s.Page[s.RunSummary]:
     return page.read(
-        db, scoped(ctx, m.Run).order_by(m.Run.started_at.desc(), m.Run.id), summary
+        db,
+        scoped(ctx, m.Run).order_by(
+            (m.Run.id == "run-1").asc(), m.Run.started_at.desc(), m.Run.id
+        ),
+        summary,
     )
 
 
 @router.get("/runs/{runId}")
 def run(ctx: Context, db: DB, runId: s.Id) -> s.Run:
-    row = resolve_run(ctx, db, runId)
-    return s.Run(
-        **summary(row).model_dump(),
-        client_id=ctx.id,
-        stage=row.stage,
-        progress=row.progress,
-        started_at=row.started_at,
-        ended_at=row.ended_at,
-        trace=row.trace,
-        error=row.error,
-    )
+    return orchestrator.status(resolve_run(ctx, db, runId))
+
+
+@router.get("/runs/{runId}/report")
+def report(ctx: Context, db: DB, runId: s.Id) -> Analysis:
+    return Analysis.model_validate(require(resolve_run(ctx, db, runId).analysis))
 
 
 @router.get("/scheduler")
