@@ -1,0 +1,317 @@
+import { test, expect, type Page } from "@playwright/test";
+async function shot(p: Page, name: string) {
+  if (process.env.SCREENSHOTS !== "1") return;
+  await p.evaluate(() => document.fonts.ready);
+  await p.waitForTimeout(450);
+  await p.screenshot({
+    path: "../docs/screens/" + name + ".png",
+    animations: "disabled",
+    fullPage: true,
+  });
+}
+async function login(p: Page, admin = false, mail?: string, pass?: string) {
+  await p.goto(admin ? "/admin/login" : "/login");
+  await expect(p.getByText(/Development fixtures/)).toBeVisible();
+  if (!mail && p.viewportSize()?.width === 1440)
+    await shot(p, admin ? "admin-login" : "login");
+  await p
+    .getByLabel("Work email")
+    .fill(mail || (admin ? "admin@example.test" : "owner@example.test"));
+  await p
+    .locator("input[name=password]")
+    .fill(pass || (admin ? "Demo-admin-42" : "Demo-owner-42"));
+  await p.getByRole("button", { name: "Sign in", exact: true }).click();
+}
+const button = (p: Page, name: string) =>
+  p.getByRole("button", { name, exact: true });
+test("provision and activate", async ({ page: p }) => {
+  const id = "sample-" + Date.now(),
+    email = id + "@example.test";
+  await login(p, true);
+  await expect(
+    p.getByRole("heading", { name: "Platform overview" }),
+  ).toBeVisible();
+  await expect(
+    p.getByRole("heading", { name: "Recent clients" }),
+  ).toBeVisible();
+  await shot(p, "admin");
+  expect(
+    (await p.request.get("/api/clients/demo-commerce/dashboard")).status(),
+  ).toBe(403);
+  await p.getByRole("link", { name: "Onboard client" }).click();
+  await p.getByLabel("Company name").fill("Summit Goods");
+  await p.getByLabel("Client ID").fill(id);
+  await button(p, "Create draft").click();
+  await p.getByLabel("Administrator email").fill(email);
+  await p.locator("[name=temporaryPassword]").fill("Sample-pass-23");
+  await button(p, "Provision administrator").click();
+  await expect(p.getByText(/Account provisioned/)).toBeVisible();
+  await button(p, "Sign out").click();
+  await p.waitForURL("**/admin/login");
+  await login(p, false, email, "Sample-pass-23");
+  await p.waitForURL("**/change-password");
+  expect(
+    (await p.request.get("/api/clients/" + id + "/settings")).status(),
+  ).toBe(403);
+  for (const [field, value] of Object.entries({
+    currentPassword: "Sample-pass-23",
+    newPassword: "Changed-pass-42",
+    confirm: "Changed-pass-42",
+  }))
+    await p.locator("[name=" + field + "]").fill(value);
+  await button(p, "Update password").click();
+  await button(p, "Continue").click();
+  await expect(p.getByRole("button", { name: /Kibo Commerce/ })).toBeDisabled();
+  await button(p, "Continue").click();
+  await expect(p.getByLabel(/Product count/)).toBeVisible();
+  await shot(p, "onboarding");
+  await button(p, "Save configuration").click();
+  await expect(button(p, "Validate connection")).toBeVisible();
+  await p.reload();
+  await button(p, "Validate connection").click();
+  await expect(p.getByText("passed")).toHaveCount(3);
+  await button(p, "Continue").click();
+  await button(p, "Save and review").click();
+  await button(p, "Activate integration").click();
+  await button(p, "Start sync").click();
+  await expect(p.getByRole("link", { name: "Open workspace" })).toBeVisible();
+  await p.getByRole("link", { name: "Open workspace" }).click();
+  await expect(button(p, "Run analysis")).toBeEnabled();
+  await button(p, "Run analysis").click();
+  await expect(p.getByText("fixture_replay", { exact: true })).toBeVisible();
+  await p.getByRole("link", { name: "View recommendations" }).click();
+  await expect(
+    p.getByRole("button", { name: /LED Decorative Lights/ }),
+  ).toBeVisible();
+  const url = "/api/clients/" + id + "/integration";
+  const csrf = (await (await p.request.get("/api/auth/csrf")).json()).csrfToken;
+  const headers = { "X-CSRF-Token": csrf, origin: new URL(p.url()).origin };
+  const data = {
+    adapterType: "synthetic",
+    config: { historyYears: 1, productCount: 2 },
+    secrets: {},
+    expectedRevision: 0,
+  };
+  expect((await p.request.put(url, { data, headers })).status()).toBe(409);
+  expect(
+    (
+      await p.request.put(url, {
+        data: { ...data, expectedRevision: 1 },
+        headers,
+      })
+    ).status(),
+  ).toBe(200);
+  expect(
+    (
+      await p.request.post(url + "/activate", {
+        data: { configRevision: 2 },
+        headers,
+      })
+    ).status(),
+  ).toBe(409);
+  expect(
+    (await p.request.get("/api/clients/" + id + "/dashboard")).status(),
+  ).toBe(403);
+  expect(
+    (await p.request.get("/api/clients/demo-commerce/dashboard")).status(),
+  ).toBe(403);
+  expect((await p.request.get("/api/admin/clients")).status()).toBe(403);
+});
+test("analytics screens and evidence", async ({ page: p }) => {
+  await login(p);
+  await expect(p.getByText("Inventory overview")).toBeVisible();
+  await expect(p.getByText("Restock priorities")).toBeVisible();
+  await shot(p, "overview");
+  for (const [title, heading] of [
+    ["Upcoming Events", "Demo Festival"],
+    ["Demand Forecasts", "Forecast methodology"],
+    ["Inventory Intelligence", "Location stock"],
+    ["Recommendations", "Restock priorities"],
+  ]) {
+    await p.getByRole("link", { name: title, exact: true }).click();
+    await expect(p.getByText(heading, { exact: true }).first()).toBeVisible();
+    if (title === "Upcoming Events") await shot(p, "events");
+  }
+  await p.getByRole("searchbox").fill("missing");
+  await expect(p.getByText("No matching records.")).toBeVisible();
+  await p.getByRole("searchbox").fill("LED");
+  await p.getByRole("button", { name: /LED Decorative Lights/ }).click();
+  await expect(p.getByText("Forecast evidence")).toBeVisible();
+  await shot(p, "evidence");
+  await p.keyboard.press("Escape");
+  await expect(p.getByRole("dialog")).toHaveCount(0);
+});
+test("actual report and assistant", async ({ page: p }) => {
+  await login(p);
+  const run = button(p, "Run analysis");
+  await expect(run).toBeEnabled();
+  const response = p.waitForResponse(
+    (r) => r.request().method() === "POST" && r.url().endsWith("/runs"),
+  );
+  await run.click();
+  const { runId } = await (await response).json();
+  await expect(p).toHaveURL(new RegExp(runId + "$"));
+  await expect(p.getByText("100%")).toBeVisible();
+  const report = await (
+    await p.request.get("/api/clients/demo-commerce/runs/" + runId + "/report")
+  ).json();
+  await expect(p.locator("details.trace")).toHaveCount(report.steps.length);
+  expect(report.steps.length).toBeGreaterThan(1);
+  await shot(p, "execution");
+  await p.locator("details.trace summary").first().click();
+  await expect(p.locator("details.trace pre").first()).toBeVisible();
+  await p.getByRole("link", { name: "Ask about this run" }).click();
+  await p
+    .getByLabel("Question", { exact: true })
+    .fill("Why is LED-001 critical?");
+  await button(p, "Send question").click();
+  await expect(p.getByText(/Tools used/)).toBeVisible();
+  await expect(p.getByRole("log")).toContainText("1800");
+  await shot(p, "assistant");
+  await p.getByRole("link", { name: "Analysis History" }).click();
+  await expect(p.getByTitle(runId)).toBeVisible();
+});
+test("login, permissions, CSRF and expiry", async ({ page: p }) => {
+  await p.goto("/app/demo-commerce/dashboard");
+  await expect(p).toHaveURL(/login/);
+  await login(p, false, "owner@example.test", "bad");
+  await expect(p.getByText(/incorrect/)).toBeVisible();
+  await button(p, "Show password").click();
+  await expect(p.locator("[name=password]")).toHaveAttribute("type", "text");
+  await login(p);
+  await expect(p.getByText("Inventory overview")).toBeVisible();
+  expect(await p.evaluate(() => Object.keys(localStorage))).toHaveLength(0);
+  expect(
+    (await p.context().cookies()).filter(
+      (c) => c.name === "ss_demo" && c.httpOnly,
+    ),
+  ).toHaveLength(1);
+  expect(
+    (
+      await p.request.post("/api/auth/logout", {
+        headers: { origin: new URL(p.url()).origin },
+        data: {},
+      })
+    ).status(),
+  ).toBe(403);
+  await p.goto("/admin/clients");
+  await expect(p.getByText("Access denied")).toBeVisible();
+  await p.goto("/app/kibo-demo/dashboard");
+  await expect(p.getByText("Access denied")).toBeVisible();
+  await p.goto("/app/demo-commerce/dashboard");
+  await expect(p.getByText("Restock priorities")).toBeVisible();
+  await p.context().clearCookies();
+  await button(p, "Run analysis").click();
+  await expect(p.getByText(/session expired/i)).toBeVisible();
+});
+for (const width of [390, 820]) {
+  test("responsive workspace " + width, async ({ page: p }) => {
+    await p.setViewportSize({ width, height: 900 });
+    await login(p);
+    await expect(p.getByText("Restock priorities")).toBeVisible();
+    const fits = async () =>
+      expect(
+        await p.evaluate(() => document.documentElement.scrollWidth),
+      ).toBeLessThanOrEqual(width);
+    await fits();
+    await shot(p, width === 390 ? "mobile" : "tablet");
+    for (const item of [
+      "Upcoming Events",
+      "Demand Forecasts",
+      "Inventory Intelligence",
+      "Recommendations",
+      "Analysis History",
+      "AI Assistant",
+      "Integrations",
+      "Settings",
+    ]) {
+      await button(p, "Open menu").click();
+      await p.getByRole("link", { name: item, exact: true }).click();
+      await expect(p.locator("h1")).toHaveText(new RegExp(item, "i"));
+      await fits();
+    }
+  });
+}
+test("polls a nonterminal job and stops at completion", async ({ page: p }) => {
+  await login(p);
+  await expect(p.getByText("Inventory overview")).toBeVisible();
+  const dashboard = await (
+    await p.request.get("/api/clients/demo-commerce/dashboard")
+  ).json();
+  const path = "/clients/demo-commerce/runs/" + dashboard.runId;
+  let count = 0;
+  await p.route("**/api" + path, async (route) => {
+    const response = await route.fetch();
+    const data = await response.json();
+    count++;
+    await route.fulfill({
+      response,
+      json:
+        count === 1
+          ? { ...data, status: "running", progress: 33, stage: "discovery" }
+          : data,
+    });
+  });
+  await p.goto("/app/demo-commerce/runs/" + dashboard.runId);
+  await expect(p.getByText("33%")).toBeVisible();
+  await expect(p.getByText("100%")).toBeVisible();
+  await p.waitForTimeout(2300);
+  expect(count).toBe(2);
+});
+
+test("schema secret is masked, retained, replaced or explicitly cleared", async ({
+  page: p,
+}) => {
+  await login(p);
+  await p.waitForURL("**/dashboard");
+  await p.route("**/api/adapters/synthetic/schema", async (route) => {
+    const schema = await (await route.fetch()).json();
+    schema.fields.push({
+      key: "example",
+      label: "Test credential",
+      type: "password",
+      required: true,
+    });
+    await route.fulfill({ json: schema });
+  });
+  const bodies: {
+    secrets: Record<string, string | null>;
+    config: Record<string, unknown>;
+  }[] = [];
+  await p.route("**/api/clients/demo-commerce/integration", async (route) => {
+    if (route.request().method() === "GET") {
+      const json = await (await route.fetch()).json();
+      json.secretConfigured.example = true;
+      return route.fulfill({ json });
+    }
+    bodies.push(route.request().postDataJSON());
+    await route.fulfill({
+      status: 422,
+      json: { detail: "never-display-test-value" },
+    });
+  });
+  await p.goto("/app/demo-commerce/onboarding?edit=1");
+  const field = p.getByLabel(/Test credential/);
+  await expect(field).toHaveAttribute("type", "password");
+  const save = button(p, "Save configuration");
+  for (const [index, want] of [
+    {},
+    { example: "never-display-test-value" },
+    { example: null },
+  ].entries()) {
+    if (index === 1) await field.fill("never-display-test-value");
+    if (index === 2) await p.getByLabel("Clear stored secret").check();
+    await save.click();
+    await expect.poll(() => bodies.length).toBe(index + 1);
+    await expect(save).toBeEnabled();
+    await expect(field).toHaveValue("");
+    expect(bodies[index].secrets).toEqual(want);
+    expect(bodies[index].config).not.toHaveProperty("example");
+    await expect(p.locator("body")).not.toContainText(
+      "never-display-test-value",
+    );
+    expect(
+      await p.evaluate(() => location.href + JSON.stringify(localStorage)),
+    ).not.toContain("never-display-test-value");
+  }
+});

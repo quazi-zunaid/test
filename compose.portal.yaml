@@ -1,0 +1,30 @@
+# Local-only development overlay. Exposes no fixture or database ports.
+services:
+  portal-fixtures:
+    image: node:22-slim
+    working_dir: /fixtures
+    command: ["node","server.mjs"]
+    environment:
+      PORTAL_MODE: fixtures
+      ANALYSIS_API_URL: http://service:8000
+      APP_ORIGIN: http://localhost:3000
+      FIXTURE_HOST: 0.0.0.0
+      FIXTURE_STATE: /state/portal.json
+      CONTRACTS_DIR: /contracts
+    volumes:
+      - ./web/fixtures:/fixtures:ro
+      - ./contracts/fixtures:/contracts:ro
+      - portal-demo:/state
+    depends_on:
+      service:
+        condition: service_healthy
+  web:
+    environment:
+      PORTAL_MODE: fixtures
+      PORTAL_API_URL: http://portal-fixtures:4100
+      APP_ORIGIN: http://localhost:3000
+    depends_on:
+      portal-fixtures:
+        condition: service_started
+volumes:
+  portal-demo:

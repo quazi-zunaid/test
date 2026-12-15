@@ -1,10 +1,10 @@
-# StockSense AI · Stage 1A
+# StockSense AI
 
-FastAPI now owns identity, membership, administration, integration configuration and activation. This branch includes the Agentic AI pipeline at `cc54039`. The full Next.js dashboard remains on `feat/dashboard`. The Stage 0 web shell in this checkout has no sign-in screens. Use [the API walkthrough and complete route inventory](docs/stage-1a.md) or connect the dashboard as described below.
+The Next.js dashboard and FastAPI service run together with PostgreSQL. The dashboard uses its same-origin `/api` proxy for authentication, administration, onboarding, analysis and chat. See the [API walkthrough and complete route inventory](docs/stage-1a.md).
 
 ## Start locally
 
-Use Docker Compose v2 with Linux containers. Reserve loopback ports 8000 and 3000. Copy `.env.example` to `.env` once, preserving any existing configuration. Use a private local file or deployment secret manager. Never commit its contents.
+Use Docker Compose v2 with Linux containers. Reserve loopback ports 8000 and 3000. Copy `.env.example` to `.env` once, preserving any existing configuration. Set the bootstrap and session variables below before starting. Use a private local file or deployment secret manager. Never commit its contents.
 
 | Variable | Purpose |
 | --- | --- |
@@ -12,6 +12,7 @@ Use Docker Compose v2 with Linux containers. Reserve loopback ports 8000 and 300
 | `SESSION_SECRET` | At least 32 bytes of random server-side material for session digests and CSRF signatures. Generate with `python -c "import secrets; print(secrets.token_urlsafe(48))"`. Rotation invalidates sessions. |
 | `CONFIG_ENCRYPTION_KEY` | Independent URL-safe base64 encoding of 32 random bytes. Generate with `python -c "import secrets; print(secrets.token_urlsafe(32)+'=')"`. Preserve this key across restarts and backups. Missing or invalid keys block credential operations. Synthetic has no secrets. |
 | `SESSION_TTL_SECONDS` | Absolute lifetime, default 28800 seconds. Range 60–2592000. |
+| `PORTAL_API_URL` | Server-only API origin. Compose defaults to `http://service:8000`. |
 | `APP_ORIGIN` | Exact browser origin, default `http://localhost:3000`. Use HTTPS outside localhost or loopback. Omit trailing slash. Set the same value in the Next.js proxy. |
 | `APP_MODE`, `SYNTHETIC_INTELLIGENCE_ENABLED` | Use `fixture` and `false` for offline execution. Provider opt-in is described below. |
 | `DATABASE_URL`, `POSTGRES_*` | PostgreSQL connection and initial database settings. Replace the local example password before deployment. |
@@ -28,15 +29,32 @@ docker compose exec service pytest -q
 
 Open [health](http://localhost:8000/health) or [API schemas](http://localhost:8000/docs). Startup upgrades the database, inserts missing canonical fixtures and bootstraps the administrator. No tenant credentials are seeded. Without bootstrap variables, existing users remain usable with the correct session secret. A missing session secret disables authentication. Stop with `docker compose down`. Keep the volume for subsequent runs.
 
-### Replace the development portal fixtures
+### Sign in and run an analysis
 
-1. Run the backend and database from this branch using `docker compose up -d --build --wait service`. Free port 3000 if a Stage 0 shell is running.
-2. From a separate checkout of `feat/dashboard` at `cbbd328`, use Node 22, `cd web`, `npm ci` and `npm run dev -- --webpack --port 3000`. Set server-side `PORTAL_API_URL=http://127.0.0.1:8000` and `APP_ORIGIN=http://localhost:3000`. Leave `PORTAL_MODE` unset. In a shared Compose network the upstream is `http://service:8000`. Omit the fixture overlay and Node fixture server.
-3. Visit [admin sign-in](http://localhost:3000/admin/login) with your bootstrap account. Create a draft and provision a unique owner email and temporary password. Sign out, visit [client sign-in](http://localhost:3000/login), change the password, configure synthetic commerce, validate, save preferences, activate and sync. Choose region IN and at least 32 forecast days for the included festival. Run analysis and open the trace. Ask the assistant why LED-001 is critical.
-4. The dashboard proxy forwards cookies, Origin and X-CSRF-Token. Existing fixture accounts and JSON files are independent of this database. To use Demo Commerce, provision its owner through the admin Users tab. Platform access alone grants no tenant analysis rights.
-5. During integration use the generated [TypeScript schemas](web/lib/types.ts) in place of temporary declarations in dashboard `lib/contracts.ts`. Keep routing helpers. The existing dashboard can use the generated types unchanged. The fixture-only Playwright suite expects a fixture banner, seeded passwords and a single replay step. A backend test must use provisioned accounts and the eight recorded steps.
+1. Visit [admin sign-in](http://localhost:3000/admin/login) with your bootstrap account. Create a draft and provision a unique owner email and temporary password. Sign out, visit [client sign-in](http://localhost:3000/login), change the password, configure synthetic commerce, validate, save preferences, activate and sync. Choose region IN and at least 32 forecast days for the included festival. Run analysis and open the trace. Ask the assistant why LED-001 is critical.
+2. The dashboard proxy forwards cookies, Origin and X-CSRF-Token. Existing fixture accounts and JSON files are independent of this database. To use Demo Commerce, provision its owner through the admin Users tab. Platform access alone grants no tenant analysis rights.
 
-### Persistence and safeguards
+Use standard `compose.yaml` and leave `PORTAL_MODE` unset. `APP_MODE=fixture` selects offline synthetic analysis while FastAPI continues to enforce authentication and tenant access. The legacy `compose.portal.yaml` overlay and `web/tests/portal.spec.ts` target the earlier development fixture service. Its sample credentials do not authenticate with FastAPI.
+
+For local web development, start only the backend with `docker compose up -d --build --wait service`. With Node 22, set `PORTAL_API_URL=http://127.0.0.1:8000` and `APP_ORIGIN=http://localhost:3000` in the web server environment. Run `npm ci` and `npm run dev -- --webpack --port 3000` from `web`. Check the frontend with `npm run typecheck`, `npm run lint` and `npm run build`.
+
+## Routes and implementation
+
+| Routes | Purpose |
+| --- | --- |
+| `/`, `/login`, `/admin/login`, `/change-password`, `/denied` | Session routing, sign-in, password replacement and access denial |
+| `/admin/dashboard`, `/admin/clients`, `/admin/clients/new`, `/admin/clients/[clientId]` | Operational metrics, client management and account provisioning |
+| `/admin/integrations`, `/admin/runs`, `/admin/settings` | Adapter availability, supported run totals and platform settings |
+| `/app/[clientId]/onboarding`, `/integrations`, `/settings` | Six-step setup, revision-aware configuration and preferences under the client prefix |
+| `/app/[clientId]/dashboard`, `/events`, `/forecasts`, `/inventory`, `/recommendations` | Analytics pages under the same client prefix |
+| `/app/[clientId]/runs`, `/runs/[runId]`, `/assistant` | History, execution details and session-only chat under the client prefix |
+
+- [Shared components](web/components) include Shell, membership switcher, Auth, Button, Modal/drawer, Password, Metric, Panel, Badge, Info, skeleton, toast, Table, SearchBox and Filter. The button and Radix dialog primitives follow shadcn/ui composition patterns. Inter is bundled locally.
+- Operations handles sync and analysis. Execution reads the status and report. Charts, Evidence and Intelligence share product, event, forecast and recommendation views. Setup consumes registry descriptors. Admin and Assistant are scoped to their respective portals.
+- [API helpers](web/lib/api.ts), [server session guards](web/lib/server.ts) and [data hooks](web/lib/data.ts) centralize errors, typed requests and tenant-scoped TanStack Query caches. Existing types come from [generated OpenAPI types](web/lib/types.ts). [Portal contracts](web/lib/contracts.ts) provide dashboard-specific types and routing helpers.
+- [Screenshots](docs/screens) cover the login screens, admin overview, onboarding, desktop/tablet/mobile dashboard, events, evidence drawer, tool trace and assistant.
+
+## Persistence and safeguards
 
 Migration [92d24c80af71](service/alembic/versions/92d24c80af71_saas.py) follows `0a4b77f5e112`. It adds `users`, `client_memberships`, `sessions`, `client_integrations`, `integration_validation_runs` and `audit_events`. Existing clients gain status, industry and creation time. Unknown creation dates remain null. Existing client settings JSON stores preferences. Integration state and revision counters persist onboarding progress. The seeded synthetic catalog retains its replay eligibility. The migration preserves business tables and analysis snapshots. Back up production databases and keys before upgrade. Downgrading removes SaaS state.
 
@@ -46,7 +64,7 @@ AES-256-GCM binds each encrypted value to a tenant, adapter and field. Only pres
 
 Full dataset generation and production forecasting remain separate workstreams. Sync imports a fixed scenario through the tenant adapter. The wizard stores generation preferences, lead time, safety policy, additional regions and category filters for future engines. GET settings identifies those limitations. The primary region, timezone, currency and default forecast horizon are applied where supported. Manual analysis is the only accepted frequency.
 
-## Run and inspect a simulation
+## Simulation and provider modes
 
 The API accepts `asOf` only in offline mode. Its default is `DEMO_AS_OF`. The search window includes the start date and excludes the end. A short horizon can produce no events. The original seed has a compact replay trace only. The report endpoint applies to newly executed runs. A concurrent request gets 409. An interrupted analysis is marked failed when this single service process restarts.
 
