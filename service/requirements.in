@@ -1,0 +1,14 @@
+fastapi
+uvicorn
+sqlalchemy>=2,<3
+psycopg[binary]
+alembic
+pydantic>=2.11,<3
+pydantic-settings
+httpx
+pandas
+numpy
+openai
+apscheduler>=3,<4
+pytest
+tzdata

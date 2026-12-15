@@ -1,0 +1,17 @@
+{
+  "jobId": "sync-1",
+  "clientId": "demo-commerce",
+  "status": "completed",
+  "sourceMode": "fixture",
+  "counts": {
+    "products": 1,
+    "orders": 1,
+    "inventory": 1
+  },
+  "coverageStart": "2025-01-01",
+  "coverageEnd": "2026-12-31",
+  "warnings": [
+    "Fixture coverage metadata only; not actual full history"
+  ],
+  "error": null
+}

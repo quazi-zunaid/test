@@ -1,0 +1,90 @@
+"""Only the canonical replay may create business records in Stage 0."""
+
+from sqlalchemy.orm import Session
+
+from app import models as m
+from app import schemas as s
+from app.config import settings
+from app.db import Session as SessionFactory
+
+from . import fixture
+
+
+def seed(db: Session):
+    for client in s.Page[s.Client].model_validate(fixture("clients")).items:
+        values = client.model_dump(
+            by_alias=False, include=set(s.ClientContext.model_fields)
+        )
+        if client.adapter_type == "kibo":
+            values.update(region=settings.kibo_region)
+        else:
+            values.update(
+                region=settings.demo_region, timezone=settings.analysis_timezone
+            )
+        if not db.get(m.Client, client.id):
+            db.add(m.Client(**values, settings={}))
+    db.flush()
+    if settings.app_mode != "fixture":
+        return
+
+    def save(row):
+        if row.client_id != "demo-commerce":
+            raise ValueError("Unexpected replay tenant")
+        db.merge(row)
+        db.flush()
+
+    for product in s.Page[s.Product].model_validate(fixture("products")).items:
+        save(m.Product(**product.model_dump(by_alias=False)))
+    for order in s.Page[s.Order].model_validate(fixture("orders")).items:
+        save(m.Order(**order.model_dump(by_alias=False, exclude={"lines"})))
+        for line in order.lines:
+            save(
+                m.OrderLine(
+                    client_id=order.client_id,
+                    external_order_id=order.external_order_id,
+                    **line.model_dump(by_alias=False),
+                )
+            )
+    for item in s.Page[s.Inventory].model_validate(fixture("inventory")).items:
+        save(
+            m.Inventory(
+                **item.model_dump(by_alias=False, exclude={"inbound_shipments"}),
+                inbound_known=item.inbound_shipments is not None,
+            )
+        )
+        for shipment in item.inbound_shipments or []:
+            save(
+                m.InboundShipment(
+                    client_id=item.client_id,
+                    sku=item.sku,
+                    location_id=item.location_id,
+                    **shipment.model_dump(by_alias=False),
+                )
+            )
+    run = s.Run.model_validate(fixture("run"))
+    save(m.Run(id=run.run_id, **run.model_dump(by_alias=False, exclude={"run_id"})))
+    for event in s.Page[s.Event].model_validate(fixture("events")).items:
+        data = event.model_dump(
+            by_alias=False, exclude={"sources", "historical_occurrences"}
+        )
+        save(
+            m.Event(
+                **data,
+                sources=[x.model_dump(mode="json") for x in event.sources],
+                historical_occurrences=[
+                    x.model_dump(mode="json") for x in event.historical_occurrences
+                ],
+            )
+        )
+        save(
+            m.RunEvent(client_id=event.client_id, run_id=run.run_id, event_id=event.id)
+        )
+    for rec in (
+        s.Page[s.Recommendation].model_validate(fixture("recommendations")).items
+    ):
+        save(m.Recommendation(**rec.model_dump(by_alias=False)))
+
+
+if __name__ == "__main__":
+    with SessionFactory.begin() as db:
+        seed(db)

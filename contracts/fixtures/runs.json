@@ -1,0 +1,14 @@
+{
+  "items": [
+    {
+      "runId": "run-1",
+      "status": "completed",
+      "trigger": "manual",
+      "sourceMode": "fixture",
+      "asOf": "2027-01-01"
+    }
+  ],
+  "total": 1,
+  "limit": 50,
+  "offset": 0
+}

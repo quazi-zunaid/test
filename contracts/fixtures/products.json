@@ -1,0 +1,24 @@
+{
+  "items": [
+    {
+      "clientId": "demo-commerce",
+      "sku": "LED-001",
+      "externalProductId": "p-001",
+      "name": "LED Decorative Lights",
+      "description": "Festive string lights",
+      "category": "Decorations",
+      "categoryPath": [
+        "Home",
+        "Decorations"
+      ],
+      "active": true,
+      "unitPrice": "500.00",
+      "currency": "INR",
+      "unitOfMeasure": "EA",
+      "updatedAt": "2027-01-01T00:00:00Z"
+    }
+  ],
+  "total": 1,
+  "limit": 50,
+  "offset": 0
+}

@@ -1,0 +1,38 @@
+{
+  "items": [
+    {
+      "id": "evt-demo-1",
+      "clientId": "demo-commerce",
+      "eventKey": "demo-festival-IN-2027",
+      "name": "Demo Festival",
+      "type": "festival",
+      "region": "IN",
+      "startDate": "2027-02-01",
+      "endDate": "2027-02-06",
+      "verified": false,
+      "sourceMode": "fixture",
+      "sources": [
+        {
+          "url": null,
+          "title": "Synthetic event fixture",
+          "retrievedAt": "2027-01-01T00:00:00Z"
+        }
+      ],
+      "historicalOccurrences": [
+        {
+          "startDate": "2025-02-01",
+          "endDate": "2025-02-06",
+          "sourceUrl": null
+        },
+        {
+          "startDate": "2026-02-01",
+          "endDate": "2026-02-06",
+          "sourceUrl": null
+        }
+      ]
+    }
+  ],
+  "total": 1,
+  "limit": 50,
+  "offset": 0
+}

@@ -1,0 +1,14 @@
+{
+  "clientId": "demo-commerce",
+  "status": "ready",
+  "sourceMode": "fixture",
+  "lastSyncAt": null,
+  "counts": {
+    "products": 1,
+    "orders": 1,
+    "inventory": 1
+  },
+  "coverageStart": null,
+  "coverageEnd": null,
+  "warnings": []
+}

@@ -1,0 +1,18 @@
+{
+  "type": "function",
+  "name": "get_sku_forecast",
+  "description": "Read a persisted SKU forecast",
+  "parameters": {
+    "type": "object",
+    "properties": {
+      "sku": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "sku"
+    ],
+    "additionalProperties": false
+  },
+  "strict": true
+}

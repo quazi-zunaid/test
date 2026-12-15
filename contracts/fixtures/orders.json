@@ -1,0 +1,28 @@
+{
+  "items": [
+    {
+      "clientId": "demo-commerce",
+      "externalOrderId": "ord-1001",
+      "orderedAt": "2026-10-20T10:00:00Z",
+      "updatedAt": "2026-10-21T10:00:00Z",
+      "status": "completed",
+      "region": "IN",
+      "currency": "INR",
+      "isTest": false,
+      "lines": [
+        {
+          "externalLineId": "line-1",
+          "sku": "LED-001",
+          "orderedQty": 5,
+          "cancelledQty": 1,
+          "returnedQty": 1,
+          "netQty": 3,
+          "unitPrice": "500.00"
+        }
+      ]
+    }
+  ],
+  "total": 1,
+  "limit": 50,
+  "offset": 0
+}

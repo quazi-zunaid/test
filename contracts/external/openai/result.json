@@ -1,0 +1,22 @@
+{
+  "id": "resp_fixture",
+  "status": "completed",
+  "output": [
+    {
+      "type": "web_search_call",
+      "id": "ws_fixture",
+      "status": "completed"
+    },
+    {
+      "type": "message",
+      "role": "assistant",
+      "content": [
+        {
+          "type": "output_text",
+          "text": "Event evidence requires validation.",
+          "annotations": []
+        }
+      ]
+    }
+  ]
+}

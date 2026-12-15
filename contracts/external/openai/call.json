@@ -1,0 +1,6 @@
+{
+  "type": "function_call",
+  "call_id": "call_fixture",
+  "name": "get_sku_forecast",
+  "arguments": "{\"sku\":\"LED-001\"}"
+}

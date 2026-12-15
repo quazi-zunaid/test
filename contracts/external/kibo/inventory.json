@@ -1,0 +1,12 @@
+{
+  "items": [
+    {
+      "productCode": "LED-001",
+      "location": "WH-01",
+      "available": 450,
+      "onHand": 480,
+      "reserved": 30
+    }
+  ],
+  "nextCursor": null
+}

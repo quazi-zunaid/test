@@ -1,0 +1,13 @@
+{
+  "items": [
+    {
+      "id": "p-001",
+      "code": "LED-001",
+      "title": "LED Decorative Lights",
+      "category": "Decorations",
+      "price": 500,
+      "active": true
+    }
+  ],
+  "nextCursor": null
+}

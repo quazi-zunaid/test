@@ -1,0 +1,9 @@
+{
+  "model": "<OPENAI_SEARCH_MODEL>",
+  "tools": [
+    {
+      "type": "web_search"
+    }
+  ],
+  "input": "Discover upcoming public events for region IN within supplied dates. Return dates and source evidence; do not guess."
+}

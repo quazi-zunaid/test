@@ -1,0 +1,29 @@
+{
+  "items": [
+    {
+      "id": "demo-commerce",
+      "name": "Demo Commerce",
+      "adapterType": "synthetic",
+      "region": "IN",
+      "timezone": "Asia/Kolkata",
+      "currency": "INR",
+      "integrationStatus": "ready",
+      "sourceMode": "fixture",
+      "lastSyncAt": null
+    },
+    {
+      "id": "kibo-demo",
+      "name": "Kibo Demo",
+      "adapterType": "kibo",
+      "region": "US",
+      "timezone": "America/New_York",
+      "currency": "USD",
+      "integrationStatus": "not_configured",
+      "sourceMode": "live",
+      "lastSyncAt": null
+    }
+  ],
+  "total": 2,
+  "limit": 50,
+  "offset": 0
+}

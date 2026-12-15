@@ -1,0 +1,44 @@
+{
+  "items": [
+    {
+      "id": "rec-1",
+      "clientId": "demo-commerce",
+      "runId": "run-1",
+      "sku": "LED-001",
+      "productName": "LED Decorative Lights",
+      "eventIds": [
+        "evt-demo-1"
+      ],
+      "baselineQty": 720,
+      "forecastQty": 1800,
+      "preWindowDemand": 0,
+      "availableQty": 450,
+      "eligibleIncoming": 0,
+      "shortageQty": 1350,
+      "safetyStockQty": 180,
+      "restockQty": 1530,
+      "orderBy": "2027-01-18",
+      "risk": "critical",
+      "confidence": "medium",
+      "revenueAtRisk": "675000.00",
+      "currency": "INR",
+      "explanation": "Fixture: projected demand exceeds available stock.",
+      "evidence": {
+        "baselineDailyRate": 36,
+        "windowDays": 20,
+        "uplift": 2.5,
+        "usableOccurrences": 2,
+        "coverageDays": 730,
+        "assumptions": [
+          "10% safety stock",
+          "14-day assumed lead time",
+          "zero pre-window demand for this arithmetic fixture"
+        ],
+        "sourceMode": "fixture"
+      }
+    }
+  ],
+  "total": 1,
+  "limit": 50,
+  "offset": 0
+}

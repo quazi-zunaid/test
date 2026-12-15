@@ -1,0 +1,21 @@
+{
+  "items": [
+    {
+      "clientId": "demo-commerce",
+      "sku": "LED-001",
+      "locationId": "WH-01",
+      "availableQty": 450,
+      "onHandQty": 480,
+      "reservedQty": 30,
+      "incomingQty": 0,
+      "incomingEta": null,
+      "inboundShipments": [],
+      "leadDays": 14,
+      "leadTimeSource": "assumption",
+      "observedAt": "2027-01-01T00:00:00Z"
+    }
+  ],
+  "total": 1,
+  "limit": 50,
+  "offset": 0
+}

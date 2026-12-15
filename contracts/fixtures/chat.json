@@ -1,0 +1,13 @@
+{
+  "answer": "Fixture: projected demand is 1800 units and available stock is 450 units.",
+  "sourceMode": "fixture",
+  "runId": "run-1",
+  "evidence": [
+    {
+      "recommendationId": "rec-1",
+      "sku": "LED-001",
+      "eventId": "evt-demo-1"
+    }
+  ],
+  "toolCalls": []
+}

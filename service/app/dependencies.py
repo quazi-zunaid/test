@@ -1,0 +1,102 @@
+from typing import Annotated
+
+from fastapi import Depends, HTTPException, Query
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from app import models as m
+from app import schemas as s
+from app.config import settings
+from app.db import get_db
+
+DB = Annotated[Session, Depends(get_db)]
+RunId = Annotated[s.Id | None, Query(alias="runId")]
+
+
+def fail(status, code, message):
+    raise HTTPException(
+        status, detail=s.Error(code=code, message=message, retryable=False).model_dump()
+    )
+
+
+def require(item):
+    if item is None:
+        fail(404, "NOT_FOUND", "Client or resource not found")
+    return item
+
+
+def resolve_client(id: str, db: DB) -> s.ClientContext:
+    return s.ClientContext.model_validate(require(db.get(m.Client, id)))
+
+
+Context = Annotated[s.ClientContext, Depends(resolve_client)]
+
+
+def replay(ctx):
+    return (
+        settings.app_mode == "fixture"
+        and ctx.id == "demo-commerce"
+        and ctx.adapter_type == "synthetic"
+    )
+
+
+def require_replay(ctx):
+    if ctx.adapter_type == "kibo":
+        fail(
+            503, "KIBO_NOT_CONFIGURED", "Kibo credentials or verified API paths missing"
+        )
+    if not replay(ctx):
+        fail(501, "NOT_IMPLEMENTED", "Live processing is unavailable")
+
+
+def scoped(ctx, table):
+    stmt = select(table).where(table.client_id == ctx.id)
+    # No live adapter writes exist in Stage 0. Hide replay rows even after mode changes.
+    return stmt if replay(ctx) else stmt.where(False)
+
+
+def resolve_run(ctx, db, run_id):
+    stmt = scoped(ctx, m.Run)
+    if run_id is not None:
+        return require(db.scalar(stmt.where(m.Run.id == run_id)))
+    return db.scalar(
+        stmt.where(m.Run.status == "completed").order_by(
+            m.Run.ended_at.desc().nulls_last(), m.Run.id.desc()
+        )
+    )
+
+
+def check_idle(ctx, db):
+    require_replay(ctx)
+    db.scalar(select(m.Client).where(m.Client.id == ctx.id).with_for_update())
+    for table in (m.Run, m.SyncJob):
+        if db.scalar(scoped(ctx, table).where(table.status.in_(["queued", "running"]))):
+            fail(409, "ACTIVE_JOB", "A run or sync is active")
+
+
+class Pagination:
+    def __init__(
+        self, limit: int = Query(50, ge=1, le=200), offset: int = Query(0, ge=0)
+    ):
+        self.limit = limit
+        self.offset = offset
+
+    def read(self, db, stmt, transform=lambda x: x):
+        total = db.scalar(
+            select(func.count()).select_from(stmt.order_by(None).subquery())
+        )
+        rows = db.scalars(stmt.limit(self.limit).offset(self.offset))
+        return {
+            "items": [transform(row) for row in rows],
+            "total": total,
+            "limit": self.limit,
+            "offset": self.offset,
+        }
+
+
+Paging = Annotated[Pagination, Depends()]
+
+
+def check_range(start, end):
+    if start is not None and end is not None and start >= end:
+        fail(400, "INVALID_RANGE", "Start must precede end")

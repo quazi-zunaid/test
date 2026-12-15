@@ -1,0 +1,21 @@
+{
+  "clientId": "demo-commerce",
+  "runId": "run-1",
+  "sourceMode": "fixture",
+  "asOf": "2027-01-01",
+  "stale": false,
+  "kpis": {
+    "upcomingEvents": 1,
+    "atRiskSkus": 1,
+    "recommendedUnits": 1530,
+    "revenueAtRisk": "675000.00",
+    "currency": "INR"
+  },
+  "coverage": {
+    "products": 1,
+    "orders": 1,
+    "inventory": 1
+  },
+  "summary": "Synthetic fixture recommendation.",
+  "nextScheduledRunAt": null
+}

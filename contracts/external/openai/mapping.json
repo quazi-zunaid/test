@@ -1,0 +1,10 @@
+{
+  "eventId": "evt-demo-1",
+  "matches": [
+    {
+      "sku": "LED-001",
+      "relevance": "high",
+      "reason": "Decorative lighting may be relevant to a festival."
+    }
+  ]
+}
