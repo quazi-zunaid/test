@@ -52,6 +52,20 @@ def test_calculated_runs(browser, db, monkeypatch):
     )
     assert "Hypothetical" in ask("What if incoming stock is late for TEC-002?")
     assert "WAPE" in ask("How accurate?")
+    kpis = browser.get(base + "/dashboard").json()["kpis"]
+    assert f"{kpis['recommendedUnits']} units" in ask(
+        "How many additional units should we procure?"
+    )
+    assert f"INR {kpis['revenueAtRisk']}" in ask(
+        "What is our estimated gross sales exposure?"
+    )
+    report = browser.get(base + "/runs/" + first + "/report").json()
+    mapped = report["mappings"]
+    supported = sum(m["evidenceStatus"] == "supported" for m in mapped)
+    assert f"supported {supported} of {len(mapped)}" in ask(
+        "Which upcoming events are affecting demand?"
+    )
+    assert "historical evidence:" in ask("Why HOL-010 for Holi?")
     assert "No matching SKU" in ask("Why ZZZ-999?")
     key = {"client_id": "second-store", "external_order_id": "future"}
     db.add(

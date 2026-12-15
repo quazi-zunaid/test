@@ -153,6 +153,33 @@ class ReadTools:
                 ],
                 rows,
             )
+        if (
+            not sku
+            and any(
+                term in lower
+                for term in ("additional units", "how many units", "total restock")
+            )
+            and any(
+                term in lower
+                for term in ("procure", "restock", "reorder", "purchase", "replenish")
+            )
+        ):
+            quantities = [r.restock_qty for r in rows]
+            if not quantities or None in quantities:
+                return (
+                    "list_risks",
+                    [
+                        "Total replenishment unavailable because one or more recommendations are missing."
+                    ],
+                    [],
+                )
+            return (
+                "list_risks",
+                [
+                    f"Recommended replenishment totals {sum(quantities)} units across {sum(q > 0 for q in quantities)} products."
+                ],
+                [],
+            )
         if any(k in lower for k in ("accur", "wape", "backtest", "error", "reliab")):
             stats = (
                 self.snapshot(sku)["method"]["evaluation"]
@@ -232,6 +259,7 @@ class ReadTools:
                     x["reason"] for x in self.report["mappings"] if x["sku"] == sku
                 )
                 for a in self.report["associations"].get(sku, []):
+                    lines.append(f"{a['name']} historical evidence: {a['status']}.")
                     lines.extend(
                         f"{a['name']} {x['date']} observed {x['observed']:g} vs baseline {x['baseline']:g}."
                         for x in a["samples"]
@@ -263,6 +291,22 @@ class ReadTools:
                 lines.append(
                     f"{event.name} ({label}, {event.region}), {event.start_date} to {event.end_date}. Sources: {refs}. Prior occurrences: {history or 'unknown'}."
                 )
+                if self.computed:
+                    mappings = [
+                        m for m in self.report["mappings"] if m["eventId"] == event.id
+                    ]
+                    supported = [
+                        m["sku"] for m in mappings if m["evidenceStatus"] == "supported"
+                    ]
+                    lines[-1] += (
+                        f" Historical evidence supported {len(supported)} of {len(mappings)} product mappings."
+                    )
+                    if supported:
+                        lines[-1] += (
+                            " Supported products include "
+                            + ", ".join(supported[:5])
+                            + "."
+                        )
             return lines, [], len(lines)
         rows = list(self.rows.values())
         if isinstance(args, SKU):
